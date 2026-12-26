@@ -1,0 +1,151 @@
+---
+title: "Local MCP Server"
+description: "Let an AI assistant read a Quod's text, tables and provenance with quod-bio mcp."
+---
+
+```bash
+quod-bio mcp [dir]
+```
+
+`quod-bio mcp` serves one Quod over stdio using the [Model Context Protocol](https://modelcontextprotocol.io). It runs on your machine and is read-only. Your MCP client starts it for you.
+
+## Connect a client
+
+Replace `/absolute/path/to/my-paper` with your Quod folder.
+
+<Tabs>
+  <Tab title="Claude Code">
+    ```bash
+    claude mcp add quod -- npx -y quod-bio mcp /absolute/path/to/my-paper
+    ```
+
+    Or commit `.mcp.json` at your project root:
+
+    ```json .mcp.json
+    {
+      "mcpServers": {
+        "quod": {
+          "command": "npx",
+          "args": ["-y", "quod-bio", "mcp", "/absolute/path/to/my-paper"]
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Cursor">
+    ```json .cursor/mcp.json
+    {
+      "mcpServers": {
+        "quod": {
+          "command": "npx",
+          "args": ["-y", "quod-bio", "mcp", "/absolute/path/to/my-paper"]
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Claude Desktop">
+    Open **Settings → Developer → Edit Config** and add:
+
+    ```json claude_desktop_config.json
+    {
+      "mcpServers": {
+        "quod": {
+          "command": "npx",
+          "args": ["-y", "quod-bio", "mcp", "/absolute/path/to/my-paper"]
+        }
+      }
+    }
+    ```
+
+    Restart Claude Desktop.
+  </Tab>
+</Tabs>
+
+<Note>
+On native Windows, if the client cannot start `npx`, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "quod-bio", "mcp", "C:/path/to/my-paper"]`.
+
+If you [built from source](/quickstart#build-from-source), use `"command": "node"` with `"args": ["/path/to/quod/dist/cli/index.js", "mcp", "/absolute/path/to/my-paper"]`.
+</Note>
+
+## Tools
+
+All five tools are read-only. Results come as JSON text and as `structuredContent`; a failed call returns `isError: true` with a message.
+
+### quod_inspect_crate
+
+No arguments.
+
+<ResponseField name="title, slug, doi, license" type="string" />
+<ResponseField name="headline_finding, attribution" type="string" />
+<ResponseField name="authors" type="string[]" />
+<ResponseField name="curation_notes" type="string[]" />
+<ResponseField name="tables" type="string[]" />
+<ResponseField name="files" type="object[]">
+  `path`, `key`, `name`, `encoding_format`.
+</ResponseField>
+<ResponseField name="graphs" type="object[]">
+  `path`, `title`, `subtitle`, `inputs`.
+</ResponseField>
+
+### quod_list_tables
+
+No arguments.
+
+<ResponseField name="tables" type="object[]">
+  `name`, `row_count`, `primary_key` (array or `null`) and `columns` of `name`, `type`, `unit` (or `null`), `description`.
+</ResponseField>
+
+### quod_query_table
+
+<ParamField body="table" type="string" required>
+  Table name.
+</ParamField>
+<ParamField body="limit" type="integer" default="50">
+  Rows to return. At most 500 per call.
+</ParamField>
+<ParamField body="offset" type="integer" default="0">
+  Matching rows to skip. Use it to page.
+</ParamField>
+<ParamField body="columns" type="string[]">
+  Columns to return. Defaults to all.
+</ParamField>
+<ParamField body="filter" type="object">
+  `column`, plus exactly one of `equals` (exact value, `null` matches missing) or `contains` (case-insensitive substring).
+</ParamField>
+
+<CodeGroup>
+```json Arguments
+{
+  "table": "example",
+  "filter": { "column": "group", "equals": "treated" },
+  "limit": 2
+}
+```
+
+```json Result
+{
+  "table": "example",
+  "total_rows": 6,
+  "matched_rows": 3,
+  "offset": 0,
+  "limit": 2,
+  "rows": [
+    { "sample": "s4", "group": "treated", "value": 2.1 },
+    { "sample": "s5", "group": "treated", "value": 2.6 }
+  ]
+}
+```
+</CodeGroup>
+
+### quod_check
+
+No arguments. Returns the same report as [`quod-bio check --json`](/cli/overview#check).
+
+### quod_read_preprint
+
+<ParamField body="id" type="string">
+  A section id.
+</ParamField>
+
+Without `id`, returns `doi`, `version`, `title`, `authors`, `datePublished`, `license`, `abstract` and `sections` (`id`, `heading`, `level`). With `id`, returns `{ "section": … }`, including its paragraphs.

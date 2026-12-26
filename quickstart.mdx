@@ -1,0 +1,92 @@
+---
+title: "5-Minute Quickstart"
+description: "Create a starter Quod, validate it, preview it and publish it."
+---
+
+You need [Node.js](https://nodejs.org) 20 or later. Publishing to GitHub Pages also needs `git`.
+
+<Warning>
+**Pre-release:** `quod-bio` 0.1.0 may not be on npm yet. If `npx quod-bio` reports `404 Not Found`, [build it from source](#build-from-source).
+</Warning>
+
+<Steps>
+  <Step title="Create a starter Quod">
+    ```bash
+    npx quod-bio init my-paper --title "My paper" --doi 10.1101/2026.01.01.000000
+    cd my-paper
+    ```
+
+    This writes a complete, valid package with a six-row example table and one example graph. Every value is a placeholder.
+  </Step>
+
+  <Step title="Check it">
+    ```bash
+    npx quod-bio check
+    ```
+
+    ```text
+    check passed: 1 tables, 6 rows, 0 other files, 1 graphs
+    ```
+  </Step>
+
+  <Step title="Preview it">
+    ```bash
+    npx quod-bio dev
+    ```
+
+    Open `http://127.0.0.1:4173`. The page rebuilds when you save a file; refresh the browser to see it.
+  </Step>
+
+  <Step title="Add your paper and data">
+    - Put the authors' text in `preprint.json` ([format](/standard/schemas#preprint-format)).
+    - Replace `data/example.csv` and its schema with your tables ([table schemas](/standard/schemas)).
+    - Replace the starter graph with your own ([authoring](/graphs/authoring)).
+    - Update `ro-crate-metadata.json`: authors, licence, headline finding, sources.
+    - Edit `PROMPT.md` and `README.md`.
+  </Step>
+
+  <Step title="Build the static page">
+    ```bash
+    npx quod-bio build
+    ```
+
+    The site is written to `dist/`. Serve it over HTTP; opening `index.html` from `file://` does not work.
+  </Step>
+
+  <Step title="Publish">
+    <Tabs>
+      <Tab title="GitHub Pages">
+        Run inside a git repository with a GitHub remote:
+
+        ```bash
+        npx quod-bio publish --to github-pages --dry-run
+        npx quod-bio publish --to github-pages
+        ```
+
+        See [Self-hosting](/publishing/github-pages).
+      </Tab>
+      <Tab title="quod.bio">
+        ```bash
+        npx quod-bio login
+        npx quod-bio publish --to quod
+        ```
+
+        See [Publishing to quod.bio](/publishing/quod-hosted), including its current availability.
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## Build from source
+
+This needs access to the [source repository](https://github.com/quod-bio/quod).
+
+```bash
+git clone https://github.com/quod-bio/quod.git
+cd quod
+npm ci        # also builds the CLI
+npm link      # puts `quod-bio` on your PATH
+quod-bio --version
+```
+
+Then use `quod-bio` wherever these docs write `npx quod-bio`.

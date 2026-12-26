@@ -1,0 +1,61 @@
+---
+title: "AI-Assisted Authoring (Optional)"
+description: "Use a coding agent to curate supplements and write graphs, with licence and verification gates."
+---
+
+You can make a Quod entirely by hand. A coding agent such as Claude Code, Cursor or Codex helps when supplements are messy or you want custom graphs.
+
+[`agents/AGENTS.md`](https://github.com/quod-bio/quod/blob/main/agents/AGENTS.md) in the source repository is a self-contained playbook for that work. The [specification](/standard/overview) remains the authority.
+
+## Set it up
+
+<Steps>
+  <Step title="Create the package">
+    ```bash
+    npx quod-bio init my-paper
+    cd my-paper
+    ```
+  </Step>
+  <Step title="Add the playbook">
+    Copy `agents/AGENTS.md` into the folder. Codex and Cursor read `AGENTS.md`. For Claude Code, add a `CLAUDE.md` containing `@AGENTS.md`.
+  </Step>
+  <Step title="Give the agent the paper and data">
+    ```text
+    Follow AGENTS.md. Turn this preprint (DOI …) and the supplementary files in
+    ./sources into this Quod. Stop and tell me if a licence gate fails. Run
+    `quod-bio check` until it passes, and list every number you could not reproduce.
+    ```
+  </Step>
+  <Step title="Review the result">
+    Run `quod-bio check` and `quod-bio dev` yourself. Read the curation notes and compare the numbers with the paper.
+  </Step>
+</Steps>
+
+An agent can also read the finished package through the [local MCP server](/cli/mcp).
+
+## Gates
+
+<Warning>
+`check` validates structure and types. It cannot tell you whether you may republish the data or whether a number is right. Those are yours to verify.
+</Warning>
+
+### Licence and provenance
+
+The playbook stops if either fails:
+
+- The preprint licence is `cc_by` or `cc0`. Check the latest version's title, authors and date.
+- The data licence is permissive. A code licence such as MIT does not by itself cover data.
+
+Pin every source to a commit SHA or a record version.
+
+### Numerical verification
+
+- Keep the authors' exact values, IDs and units.
+- Leave missing values empty, with a flag column where useful. Never impute or write `0`.
+- Check all cells against an author-supplied tidy table, or spot-check at least 10.
+- Recompute every headline number from your tables and record the outcome in `quod:curationNotes`.
+- Never quote an unreproduced number in the headline finding, graph text or `PROMPT.md`.
+
+## Graphs
+
+The playbook targets three interactive graphs. Each should re-express a figure in the paper, add no new claims, read well without interaction, and follow the [graph contract](/graphs/authoring) and [design tokens](/graphs/kit-ui#design-tokens). Treat generated graph code like any other code: read it before publishing.

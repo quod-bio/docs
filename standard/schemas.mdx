@@ -1,0 +1,130 @@
+---
+title: "Data Tables & Preprint Schema"
+description: "Table schemas, non-tabular files and the preprint.json format."
+---
+
+## Tables
+
+Each table is two files: `data/<name>.csv` and `data/<name>.schema.json`. Table names are `snake_case`.
+
+<CodeGroup>
+```csv data/example.csv
+sample,group,value
+s1,control,1.2
+s2,control,1.4
+s3,control,NA
+s4,treated,2.1
+s5,treated,2.6
+s6,treated,2.4
+```
+
+```json data/example.schema.json
+{
+  "missingValues": ["", "NA"],
+  "primaryKey": "sample",
+  "fields": [
+    { "name": "sample", "type": "string", "description": "Sample identifier." },
+    { "name": "group", "type": "string", "description": "Sample group." },
+    { "name": "value", "type": "number", "description": "Measured value.", "unit": "arbitrary units" }
+  ]
+}
+```
+</CodeGroup>
+
+<ParamField body="fields" type="object[]" required>
+  One per column, in CSV header order. Each needs `name`, `type` and a non-empty `description`; `unit` is optional.
+</ParamField>
+<ParamField body="fields[].type" type="string" required>
+  `string`, `integer`, `number` or `boolean`.
+</ParamField>
+<ParamField body="primaryKey" type="string | string[]">
+  Column or columns that identify a row. Values must be present and unique.
+</ParamField>
+<ParamField body="missingValues" type="string[]" default='[""]'>
+  Cell texts read as `null`.
+</ParamField>
+
+### How cells are read
+
+- The CSV header must equal the field names, in order.
+- Files must be valid UTF-8 and follow RFC 4180 quoting.
+- `integer` values outside JavaScript's exact integer range are rejected; declare them as `string`.
+- `boolean` accepts `true`, `True`, `TRUE`, `1` and `false`, `False`, `FALSE`, `0`, or the field's own `trueValues` and `falseValues`.
+- Tables are read as a stream, so validation imposes no size limit.
+
+### The table entity
+
+```json
+{
+  "@id": "data/example.csv",
+  "@type": "File",
+  "name": "example.csv",
+  "encodingFormat": "text/csv",
+  "conformsTo": { "@id": "data/example.schema.json" },
+  "quod:tableName": "example",
+  "quod:sources": [
+    { "url": "https://doi.org/10.5555/example", "path": "example.csv", "cells": "all rows" }
+  ]
+}
+```
+
+`quod:jsonPath` (`data/<name>.json`) and `sha256` are optional; `build` fills them in. The schema file also needs its own `File` entity, and both files go in the root `hasPart`.
+
+## Non-tabular files
+
+A file in `data/` that is not a table, table schema or JSON twin (for example a Newick tree or a CIF structure) has `quod:fileKey`, `encodingFormat` and `quod:sources`, an optional `sha256`, and no `conformsTo`.
+
+```json
+{
+  "@id": "data/species_tree.nw",
+  "@type": "File",
+  "encodingFormat": "text/x-nh",
+  "quod:fileKey": "species_tree",
+  "quod:sources": [{ "url": "https://doi.org/10.5555/example", "path": "tree.nw" }]
+}
+```
+
+`quod:fileKey` must be unique. Graphs receive the file as a UTF-8 string in `data.files[key]`.
+
+## Sources
+
+`quod:sources` is a non-empty array. Each item has a `url` and at least one locator:
+
+| Locator | Use for |
+| --- | --- |
+| `sheet` + `range` | A spreadsheet |
+| `path` | A file, including TSV, GFF3 or Newick |
+| `member` | A file inside an archive |
+
+`cells` (which rows or features) and `figure` are optional.
+
+## Preprint format
+
+The authors' own text, verbatim, in the `quod-preprint/1` format. Curation notes never go here; they go in `quod:curationNotes`.
+
+```json
+{
+  "schema": "quod-preprint/1",
+  "doi": "10.5555/example",
+  "version": "1",
+  "title": "My paper",
+  "authors": ["Given Family"],
+  "datePublished": "2026-01-01",
+  "license": "cc_by",
+  "abstract": "The abstract, verbatim.",
+  "sections": [
+    { "id": "results", "heading": "Results", "level": 1, "paragraphs": ["Text."], "subsections": [] }
+  ]
+}
+```
+
+| Property | Required | Notes |
+| --- | --- | --- |
+| `schema`, `doi`, `version`, `title`, `authors`, `datePublished`, `abstract` | Yes | `datePublished` is `YYYY-MM-DD` |
+| `license` | Yes | `cc_by` or `cc0` |
+| `sections` | Yes | `id`, `heading`, `paragraphs`; optional `level`, `subsections` |
+| `figures` | No | `id`, `label`, `caption`, `path` |
+| `supplementary` | No | `id`, `label`; optional `caption`, `path` |
+| `references` | No | `id`, `text`; optional `doi`, `url` |
+
+Unknown properties are rejected.

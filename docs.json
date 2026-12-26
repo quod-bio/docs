@@ -1,0 +1,57 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Quod",
+  "description": "Turn a paper and its data into a validated RO-Crate, a local MCP server and an interactive web page.",
+  "colors": {
+    "primary": "#5f8500",
+    "light": "#c5f82a",
+    "dark": "#5f8500"
+  },
+  "background": {
+    "color": {
+      "light": "#f6f6f8",
+      "dark": "#08090c"
+    }
+  },
+  "fonts": {
+    "heading": { "family": "Newsreader", "weight": 450 },
+    "body": { "family": "Schibsted Grotesk" }
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://quod.bio"
+  },
+  "favicon": "/favicon.svg",
+  "navbar": {
+    "links": [
+      { "label": "GitHub", "href": "https://github.com/quod-bio/quod" },
+      { "label": "quod.bio", "href": "https://quod.bio" }
+    ]
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": ["index", "quickstart"]
+      },
+      {
+        "group": "CLI & MCP",
+        "pages": ["cli/overview", "cli/mcp"]
+      },
+      {
+        "group": "The Quod Standard",
+        "pages": ["standard/overview", "standard/schemas"]
+      },
+      {
+        "group": "Custom Graphs",
+        "pages": ["graphs/authoring", "graphs/kit-ui"]
+      },
+      {
+        "group": "Publishing & Agents",
+        "pages": ["publishing/github-pages", "publishing/quod-hosted", "agents/overview"]
+      }
+    ]
+  }
+}
