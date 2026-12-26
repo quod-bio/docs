@@ -162,7 +162,7 @@ quod-bio publish [dir] --to <github-pages|quod> [options]
       Git remote.
     </ParamField>
     <ParamField path="--base" type="string">
-      Base path. Detected from the GitHub remote; required when the remote is not on github.com (except with `--workflow`).
+      Base path. Defaults to `/` when the branch's root `CNAME` names a custom domain (not with `--workflow`), and is otherwise detected from the GitHub remote; required when the remote is not on github.com (except with `--workflow`).
     </ParamField>
     <ParamField path="--workflow" type="boolean">
       Write a GitHub Actions workflow instead of pushing.
@@ -173,7 +173,7 @@ quod-bio publish [dir] --to <github-pages|quod> [options]
   </Tab>
   <Tab title="quod">
     <ParamField path="--slug" type="string">
-      Publication slug. Defaults to `quod:slug`. `quod.bio` requires the two to match.
+      Publication slug. Defaults to `quod:slug`. If the crate declares `quod:slug`, the CLI rejects a different `--slug` before building or uploading.
     </ParamField>
     <ParamField path="--url" type="string">
       Publish endpoint. Also set by `QUOD_PUBLISH_URL`. Defaults to the one received at sign-in.
