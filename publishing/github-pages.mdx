@@ -25,7 +25,7 @@ npx quod-bio publish --to github-pages
 
 - Choose another target with `--branch` and `--remote`.
 - A branch that `quod-bio` did not publish is only replaced with `--force`. Its history is kept.
-- The base path is detected from the remote: `/<repo>/`, or `/` for a `<owner>.github.io` repository.
+- The base path is `/` if the branch's root `CNAME` names a custom domain. Otherwise it is detected from the remote: `/<repo>/`, or `/` for a `<owner>.github.io` repository. `--base` overrides both.
 
 ## Use a GitHub Actions workflow
 
@@ -39,15 +39,17 @@ The workflow runs `npx quod-bio build`, so it works only once `quod-bio` is avai
 
 ## Custom domains
 
-Serve from the root with `--base /`:
+Publishing to a branch replaces its files with the built site, but keeps an existing `CNAME` file at the branch root, such as the one GitHub adds when you set a domain in **Settings → Pages**. When that file names a domain, `--base` defaults to `/`, so no extra flag is needed:
+
+```bash
+npx quod-bio publish --to github-pages
+```
+
+The workflow does not read the branch's `CNAME`. Set the base yourself:
 
 ```bash
 npx quod-bio publish --to github-pages --workflow --base /
 ```
-
-<Warning>
-Publishing to a branch replaces its files with the built site. A `CNAME` file that GitHub added to `gh-pages` for your domain is removed on the next publish. With a custom domain, use the workflow, or restore the domain in **Settings → Pages** after publishing.
-</Warning>
 
 ## Any static host
 

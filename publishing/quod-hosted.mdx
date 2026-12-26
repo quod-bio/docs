@@ -11,7 +11,7 @@ description: "Sign in, claim a handle and publish to quod.bio/p/<handle>/<slug>.
 
     Your browser opens `quod.bio/auth`; the CLI also prints the link, and waits 5 minutes. Continue with **GitHub**, or enter your email and then the 6-digit code sent to it. If the browser was already signed in, the page asks you to click **Continue as @your-handle** first.
 
-    The page then sends your session to the CLI as a form post to `127.0.0.1`, so run the browser on the same computer as the CLI. The terminal prints `Signed in as @your-handle`, and you can close the tab. The session moves to the terminal, which signs the browser out.
+    The page then sends your session to the CLI as a form post to `127.0.0.1`, so run the browser on the same computer as the CLI. The terminal prints `Signed in as @your-handle`, the browser returns to `quod.bio/auth` to confirm, and you can close the tab. The session moves to the terminal, which signs the browser out.
   </Step>
   <Step title="Claim your handle">
     The first time you sign in, the page asks you to confirm a handle before it returns to the terminal. It is part of every address you publish and **cannot be changed**.
@@ -29,6 +29,8 @@ description: "Sign in, claim a handle and publish to quod.bio/p/<handle>/<slug>.
     ```
 
     Your Quod appears at `https://quod.bio/p/<handle>/<slug>`. Publishing the same slug again replaces it.
+
+    The slug is the crate's `quod:slug`. If you pass `--slug` with a different value, the CLI rejects it before building or uploading.
   </Step>
 </Steps>
 
