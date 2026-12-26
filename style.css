@@ -1,0 +1,340 @@
+/* Quod editorial identity for docs.quod.bio. Tokens follow quod.bio's DESIGN.md:
+   hairlines, square corners, no shadows, lime only as a mark or a fill with dark ink. */
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1EFF, U+2070-209F, U+2190-21FF, U+2200-22FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1EFF, U+2070-209F, U+2190-21FF, U+2200-22FF;
+}
+
+:root {
+  --q-bg: #f6f6f8;
+  --q-surface: #ffffff;
+  --q-subtle: #ededf1;
+  --q-ink: #0b0c12;
+  --q-muted: #4a5069;
+  --q-rule: #e2e3ea;
+  --q-rule-strong: #c4c7d6;
+  --q-accent: #5f8500;
+  /* The darker olive keeps small text above 4.5:1 on the light ground. */
+  --q-link: #4f6f00;
+  --q-warm: #b36b00;
+  --q-lime: #c5f82a;
+  --q-lime-ink: #0a0b0d;
+  --q-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --q-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+}
+html.dark {
+  --q-bg: #08090c;
+  --q-surface: #0f1015;
+  --q-subtle: #16171f;
+  --q-ink: #eef0f8;
+  --q-muted: #a3a9bf;
+  --q-rule: #22242e;
+  --q-rule-strong: #3a3f55;
+  --q-accent: #c5f82a;
+  --q-link: #c5f82a;
+  --q-warm: #ff9e45;
+}
+
+/* ---------- Geometry: square and flat everywhere ---------- */
+
+*, *::before, *::after {
+  border-radius: 0 !important;
+}
+.card, .callout, .code-block, .code-group, #search-bar-entry, #pagination a, .accordion, .frame {
+  box-shadow: none !important;
+}
+
+::selection {
+  background: var(--q-lime);
+  color: var(--q-lime-ink);
+}
+
+/* ---------- Type ---------- */
+
+code, kbd, pre, pre *, .font-mono,
+.code-block [data-component-part="code-block-header"],
+[data-component-part="field-name"], [data-component-part="field-info-pill"] {
+  font-family: var(--q-mono) !important;
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+}
+#page-title, #content h2, #content h3 {
+  font-family: var(--q-serif);
+  font-weight: 450;
+  letter-spacing: -0.025em;
+}
+#page-title {
+  color: var(--q-ink);
+  word-break: normal;
+}
+
+/* ---------- Chrome: navbar, search, sidebar, table of contents ---------- */
+
+#navbar {
+  border-bottom: 1px solid var(--q-rule);
+}
+#search-bar-entry {
+  border: 1px solid var(--q-rule-strong);
+  background: var(--q-surface) !important;
+  color: var(--q-muted) !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  filter: none !important;
+}
+#search-bar-entry:hover {
+  border-color: var(--q-muted);
+}
+
+/* The current page is a lime fill with dark ink, in both themes. */
+li > a[class~="bg-primary/10"] {
+  background: var(--q-lime) !important;
+  color: var(--q-lime-ink) !important;
+  text-shadow: none !important;
+  font-weight: 600;
+}
+li > a[class~="bg-primary/10"] * {
+  color: var(--q-lime-ink) !important;
+}
+
+.eyebrow {
+  font-family: var(--q-mono);
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--q-link) !important;
+}
+#table-of-contents a:not([data-active="true"]) {
+  color: var(--q-muted) !important;
+}
+#table-of-contents a[data-active="true"] {
+  color: var(--q-link) !important;
+}
+
+/* ---------- Links ---------- */
+
+#content a:not(.card):not(.quod-btn):not([href^="#"]) {
+  color: var(--q-ink);
+  border-bottom: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--q-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+#content a:not(.card):not(.quod-btn):not([href^="#"]):hover {
+  color: var(--q-link);
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- Code ---------- */
+
+#content :not(pre) > code {
+  background: var(--q-subtle) !important;
+  border: 1px solid var(--q-rule-strong);
+  color: var(--q-ink) !important;
+  font-size: 0.85em;
+  font-weight: 400;
+  padding: 0.05em 0.3em;
+  overflow-wrap: anywhere;
+}
+.code-block, .code-group {
+  border: 1px solid var(--q-rule-strong) !important;
+  background: var(--q-surface) !important;
+}
+.code-group .code-block {
+  border: 0 !important;
+}
+.code-block div:not([data-floating-buttons] *), .code-block pre, .code-block pre code {
+  background-color: transparent !important;
+}
+/* Mintlify's fade under the copy button reads as a second panel on these surfaces. */
+.code-block-fade-overlay, .code-block [data-fade-overlay] {
+  display: none !important;
+}
+[data-testid="copy-code-button"] {
+  border: 1px solid var(--q-rule-strong);
+  background: var(--q-surface) !important;
+}
+[data-testid="copy-code-button"] svg {
+  color: var(--q-muted);
+}
+[data-testid="copy-code-button"]:hover {
+  border-color: var(--q-ink);
+}
+[data-testid="copy-code-button"]:hover svg {
+  color: var(--q-ink);
+}
+
+/* ---------- Cards, callouts, pagination ---------- */
+
+.card {
+  background: var(--q-surface) !important;
+  border: 1px solid var(--q-rule-strong) !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+.card:hover {
+  border-color: var(--q-accent) !important;
+}
+.callout {
+  background: var(--q-surface) !important;
+  border: 1px solid var(--q-rule-strong) !important;
+}
+.callout[data-callout-type="warning"] {
+  border-color: var(--q-warm) !important;
+}
+.callout [data-component-part="callout-content"],
+.callout [data-component-part="callout-content"] *:not(a) {
+  color: var(--q-ink) !important;
+}
+
+/* ---------- Tables ---------- */
+
+#content table {
+  border: 1px solid var(--q-rule-strong);
+  border-collapse: collapse;
+}
+#content th, #content td {
+  border-bottom: 1px solid var(--q-rule) !important;
+  padding: 0.6rem 0.75rem !important;
+  vertical-align: top;
+}
+#content th {
+  border-bottom-color: var(--q-rule-strong) !important;
+  background: var(--q-subtle);
+  color: var(--q-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+#content td {
+  min-width: 8rem !important;
+}
+#content td code {
+  overflow-wrap: normal;
+}
+@media (max-width: 640px) {
+  #content td {
+    min-width: 6.5rem !important;
+  }
+}
+
+/* ---------- Tabs ---------- */
+
+[role="tablist"] {
+  border-bottom-color: var(--q-rule-strong) !important;
+}
+
+/* ---------- Introduction page ---------- */
+
+.quod-hero {
+  border-top: 1px solid var(--q-ink);
+  border-bottom: 1px solid var(--q-ink);
+  margin: 0 0 2rem;
+}
+.quod-hero__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.quod-hero__cell {
+  padding: 1.25rem 1rem;
+  border-left: 1px solid var(--q-rule-strong);
+}
+.quod-hero__cell:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.quod-hero__label {
+  display: block;
+  font-family: var(--q-mono);
+  font-size: 0.75rem;
+  color: var(--q-muted);
+}
+.quod-hero__name {
+  display: block;
+  margin: 0.35rem 0 0.4rem;
+  font-family: var(--q-serif);
+  font-weight: 450;
+  font-size: 1.375rem;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--q-ink);
+}
+.quod-hero__text {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--q-muted);
+}
+.quod-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--q-rule-strong);
+}
+#content a.quod-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--q-rule-strong);
+  color: var(--q-ink);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+#content a.quod-btn:hover {
+  border-color: var(--q-ink);
+}
+#content a.quod-btn--lime {
+  background: var(--q-lime);
+  border-color: var(--q-lime-ink);
+  color: var(--q-lime-ink);
+}
+#content a.quod-btn--lime:hover {
+  background: var(--q-lime-ink);
+  color: var(--q-lime);
+}
+@media (max-width: 640px) {
+  .quod-hero__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quod-hero__cell {
+    border-left: 0;
+    border-top: 1px solid var(--q-rule-strong);
+    padding-left: 0;
+  }
+  .quod-hero__cell:first-child {
+    border-top: 0;
+  }
+}
+
+/* Code groups and tabs paint their own inner background. */
+.code-group .code-block-background, html.dark .code-block-background {
+  background-color: transparent !important;
+}

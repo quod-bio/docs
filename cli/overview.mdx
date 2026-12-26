@@ -53,7 +53,25 @@ quod-bio check [dir] [--json]
   Print the report as JSON.
 </ParamField>
 
-Exits `0` when the crate is valid and `1` when it is not. It applies the [conformance rules](/standard/overview#conformance).
+Without `--json`, a passing crate prints one line to stdout, and a failing one prints each problem and a total to stderr:
+
+```text
+error  data/example.csv, row 3, column "value": "abc" is not a valid number
+check failed: 1 problem
+```
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The crate is valid |
+| `1` | Anything else: validation failed, the folder does not exist, an unknown flag or command, or an unexpected error |
+
+There are no other codes and no warning level.
+
+### JSON report
+
+A passing report:
 
 ```json
 {
@@ -63,15 +81,128 @@ Exits `0` when the crate is valid and `1` when it is not. It applies the [confor
 }
 ```
 
+A failing report, for a duplicate row with a bad value and a stray file in `data/`:
+
+```json
+{
+  "ok": false,
+  "errors": [
+    { "file": "data/notes.txt", "message": "file is not listed in the root hasPart" },
+    { "file": "data/example.csv", "row": 3, "column": "value", "message": "\"abc\" is not a valid number" },
+    { "file": "data/example.csv", "row": 3, "column": "sample", "message": "duplicate primaryKey (s1)" },
+    { "file": "data/notes.txt", "message": "is not a table, table schema or JSON twin, so its entity needs a quod:fileKey" }
+  ],
+  "summary": { "tables": 1, "rows": 2, "files": 1, "graphs": 1 }
+}
+```
+
 <ResponseField name="ok" type="boolean">
-  Whether the crate passed.
+  `true` only when `errors` is empty.
 </ResponseField>
 <ResponseField name="errors" type="object[]">
-  Each has `file` and `message`, and `row` and `column` for cell problems. Rows count from the header, which is row 1.
+  Each has `file` and `message`. CSV problems may add `row` and `column`. Rows count CSV records from the header, which is row 1.
 </ResponseField>
 <ResponseField name="summary" type="object">
-  Counts of `tables`, `rows`, other `files` and `graphs`.
+  Counts of `tables`, checked `rows`, other `files` and `graphs`.
 </ResponseField>
+
+A usage error, such as an unknown flag, prints `quod-bio: …` to stderr and no JSON, so check the exit code first.
+
+## What fails quod-bio check
+
+All problems found are reported together, with two exceptions: a table stops listing after 25 problems (then `N more problems not shown`), and a structural CSV error ends that table.
+
+### Package and descriptor
+
+| Failure | Example message |
+| --- | --- |
+| Missing `ro-crate-metadata.json` or `preprint.json` | `file is missing` |
+| Invalid JSON | `invalid JSON: …` |
+| Symbolic link, or a subfolder inside `data/` or `graphs/` | `must be a regular file, not a link or folder` |
+| Descriptor breaks the [JSON Schema](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-crate.schema.json) (missing property, unknown `quod:` property, bad licence, slug or id pattern) | `entity "./": must have required property 'quod:slug'` |
+| `preprint.json` breaks its schema | `/license: must be equal to one of the allowed values ["cc_by","cc0"]` |
+| Two entities share an `@id` | `duplicate @id "…"` |
+| `author`, `publisher`, `isBasedOn`, `hasPart` or `conformsTo` points to nothing | `./ hasPart refers to "…", which has no entity` |
+| Referenced file does not exist | `referenced by ./ hasPart but the file is missing` |
+| A `data/` or `graphs/` entity has no file | `has an entity but the file is missing` |
+| File in `data/` or `graphs/` not in the root `hasPart` | `file is not listed in the root hasPart` |
+
+Files whose names start with `.` are ignored.
+
+### Licence and provenance
+
+| Failure | What is checked |
+| --- | --- |
+| Root licence | Must be the CC BY 4.0 or CC0 1.0 URI |
+| Source without a licence | Every `ScholarlyArticle` and non-root `Dataset` entity needs `license` |
+| Missing sources | Every table and non-tabular file needs a non-empty `quod:sources` |
+| Bad locator | Each source needs a `url` plus `sheet` and `range`, or `path`, or `member` |
+| Bad `quod:fullData` | Each item needs `name`, `contentSize`, `sha256`, `url` and `license` |
+
+<Warning>
+`check` does **not** verify that a source is pinned to a commit or record version, that a URL resolves, or that a licence claim is true. The specification requires pinning; confirm it yourself.
+</Warning>
+
+### Tables and files
+
+| Failure | Example message |
+| --- | --- |
+| No schema beside a CSV | `table schema for data/x.csv is missing` |
+| Bad table schema | `field "value" needs a description` |
+| Entity disagrees with the file name | `"data/x.csv" quod:tableName must be "x"` |
+| Header differs from the field names or their order | `header is [a, b] but the schema fields are [b, a]` |
+| Wrong number of values in a row | `expected 3 values, found 2` |
+| Cell does not fit its type | `"abc" is not a valid number` |
+| Primary key empty or repeated | `primaryKey column has a missing value`, `duplicate primaryKey (s1)` |
+| Broken CSV | `unterminated quoted field`, `not valid UTF-8`, `carriage return without a line feed` |
+| Committed JSON twin differs from the CSV | `row 2 of the array differs from data/x.csv row 3` |
+| Declared `sha256` differs from the file | `sha256 does not match the file (crate …, file …)` |
+| Non-tabular file without a key | `is not a table, table schema or JSON twin, so its entity needs a quod:fileKey` |
+| Two files share a key | `duplicate quod:fileKey "…"` |
+
+### Graphs
+
+| Failure | Example message |
+| --- | --- |
+| Module does not parse | `Unexpected token (2:33)` |
+| No `meta` export | ``no `export const meta = {...}` found`` |
+| `meta` is computed | `` `meta` must use literal values only `` |
+| `meta` differs from the entity | `meta.title does not match the crate entity` |
+| `quod:inputs` names something unknown | `quod:inputs names unknown table "…"` |
+
+`check` never runs graph code, so it cannot catch a graph that throws. See [when a graph fails](/graphs/authoring#when-a-graph-fails).
+
+## Check in CI
+
+Save this as `.github/workflows/quod-check.yml` in the repository that holds your Quod:
+
+```yaml .github/workflows/quod-check.yml
+name: Check Quod
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npx --yes quod-bio@0.1 check . --json
+```
+
+Replace `.` with the Quod folder if it is not the repository root. A non-zero exit fails the job.
+
+<Warning>
+This workflow needs `quod-bio` on npm, and 0.1.0 [may not be published yet](/quickstart). Until then `npx` fails with `404 Not Found`.
+</Warning>
 
 ## build
 

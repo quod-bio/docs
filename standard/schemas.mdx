@@ -32,25 +32,63 @@ s6,treated,2.4
 </CodeGroup>
 
 <ParamField body="fields" type="object[]" required>
-  One per column, in CSV header order. Each needs `name`, `type` and a non-empty `description`; `unit` is optional.
+  One per column, in CSV header order.
+</ParamField>
+<ParamField body="fields[].name" type="string" required>
+  Unique within the table and equal to the CSV header cell.
 </ParamField>
 <ParamField body="fields[].type" type="string" required>
-  `string`, `integer`, `number` or `boolean`.
+  `string`, `integer`, `number` or `boolean`. No other Frictionless types.
+</ParamField>
+<ParamField body="fields[].description" type="string" required>
+  Non-empty. It is shown on the page, in `llms.txt`, in Croissant and by MCP.
+</ParamField>
+<ParamField body="fields[].unit" type="string">
+  Free text, such as `µmol/g Hb`. Displayed and exported, never converted or checked.
+</ParamField>
+<ParamField body="fields[].trueValues, fields[].falseValues" type="string[]">
+  Cell texts for a `boolean` column. Each list replaces its default.
 </ParamField>
 <ParamField body="primaryKey" type="string | string[]">
-  Column or columns that identify a row. Values must be present and unique.
+  Column, or columns together, that identify a row.
 </ParamField>
 <ParamField body="missingValues" type="string[]" default='[""]'>
-  Cell texts read as `null`.
+  Cell texts read as `null`, in any column. Your list replaces the default, so include `""` if empty cells are also missing.
 </ParamField>
 
-### How cells are read
+### Column types
 
-- The CSV header must equal the field names, in order.
-- Files must be valid UTF-8 and follow RFC 4180 quoting.
-- `integer` values outside JavaScript's exact integer range are rejected; declare them as `string`.
-- `boolean` accepts `true`, `True`, `TRUE`, `1` and `false`, `False`, `FALSE`, `0`, or the field's own `trueValues` and `falseValues`.
-- Tables are read as a stream, so validation imposes no size limit.
+| Type | Accepted cell text | Rejected |
+| --- | --- | --- |
+| `string` | Anything, kept exactly, including spaces | Nothing |
+| `integer` | Optional sign and digits: `42`, `-7`, `+3`, within `Number.isSafeInteger`: −9,007,199,254,740,991 to 9,007,199,254,740,991 | `1.0`, `1e3`, `1,000`, spaces, larger values (declare those as `string`) |
+| `number` | Decimal or exponent form: `1.2`, `-3`, `.5`, `5.`, `6.02e23` | `NaN`, `Infinity`, `0x1F`, `1,5`, spaces, values that overflow |
+| `boolean` | `true`, `True`, `TRUE`, `1` and `false`, `False`, `FALSE`, `0` | `yes`, `T`, `TrUe` |
+
+`missingValues` is applied first, to the exact cell text. To use other boolean spellings:
+
+```json
+{ "name": "significant", "type": "boolean", "description": "Passes the threshold.", "trueValues": ["yes"], "falseValues": ["no"] }
+```
+
+### Primary keys
+
+Give one column name, or a list for a composite key:
+
+```json
+"primaryKey": ["gene_id", "sample"]
+```
+
+Every key column needs a value in every row, and the combination must be unique. Keys are compared after casting, so `1.0` and `1.00` are the same number.
+
+### File format
+
+- The CSV header must equal the field names, in order. Every row has that many values.
+- Files are UTF-8 with RFC 4180 quoting. A leading byte-order mark is dropped.
+- Write one observation per row with LF line endings. CRLF is also read.
+- `check` reads tables as a stream, so validation imposes no file-size cap. See [data scale](/standard/overview#data-scale-and-large-datasets).
+
+Every failure is listed in [What fails `quod-bio check`](/cli/overview#what-fails-quod-bio-check).
 
 ### The table entity
 
@@ -98,33 +136,118 @@ A file in `data/` that is not a table, table schema or JSON twin (for example a 
 
 `cells` (which rows or features) and `figure` are optional.
 
+## Full data outside the package
+
+Keep multi-GB originals where they are hosted and describe them on the root dataset with `quod:fullData`. Each item needs exactly these five properties:
+
+```json
+{
+  "@id": "./",
+  "@type": "Dataset",
+  "quod:fullData": [
+    {
+      "name": "cx_pipiens_pangenome_v3.0_01_annotations.tar.gz",
+      "contentSize": 82043966,
+      "sha256": "15c6e8e882958570033497bd9d809b4d89e2c495b1a2d0954d4e745a419b2eaf",
+      "url": "https://zenodo.org/api/records/23460827/files/cx_pipiens_pangenome_v3.0_01_annotations.tar.gz/content",
+      "license": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  ]
+}
+```
+
+The root's other properties are left out here. This item is from the [Culex example](https://github.com/quod-bio/quod/tree/main/examples/culex-pipiens-pangenome).
+
+| Property | Value |
+| --- | --- |
+| `name` | Non-empty file name |
+| `contentSize` | Size in bytes, a whole number |
+| `sha256` | 64 lowercase hex characters |
+| `url` | Where the file is hosted |
+| `license` | Non-empty licence name or URI |
+
+The built page lists these files with their size, licence and link. Nothing downloads them: `check`, `build` and `mcp` do not fetch the URL or verify the size or hash.
+
 ## Preprint format
 
 The authors' own text, verbatim, in the `quod-preprint/1` format. Curation notes never go here; they go in `quod:curationNotes`.
 
-```json
+This example is invented to show every part of the format:
+
+```json preprint.json
 {
   "schema": "quod-preprint/1",
-  "doi": "10.5555/example",
-  "version": "1",
-  "title": "My paper",
-  "authors": ["Given Family"],
-  "datePublished": "2026-01-01",
+  "doi": "10.5555/heatshock.2026",
+  "version": "2",
+  "title": "Heat shock response in two cell lines",
+  "authors": ["Ada Example", "Ben Placeholder"],
+  "datePublished": "2026-03-14",
   "license": "cc_by",
-  "abstract": "The abstract, verbatim.",
+  "abstract": "We measured HSPA1A expression in two cell lines after heat shock. Expression rose in both, and rose further in line A. Recovery was complete within a day.",
   "sections": [
-    { "id": "results", "heading": "Results", "level": 1, "paragraphs": ["Text."], "subsections": [] }
+    {
+      "id": "introduction",
+      "heading": "Introduction",
+      "level": 1,
+      "paragraphs": ["Cells respond to heat by inducing chaperones."]
+    },
+    {
+      "id": "results",
+      "heading": "Results",
+      "level": 1,
+      "paragraphs": ["We first compared the two lines."],
+      "subsections": [
+        {
+          "id": "induction",
+          "heading": "Induction",
+          "level": 2,
+          "paragraphs": ["Expression rose within one hour (Fig. 1)."]
+        },
+        {
+          "id": "recovery",
+          "heading": "Recovery",
+          "level": 2,
+          "paragraphs": ["Levels returned to baseline within 24 hours (Table S1)."]
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "id": "fig1",
+      "label": "Fig. 1",
+      "caption": "HSPA1A expression after heat shock.",
+      "path": "figures/fig1.png"
+    }
+  ],
+  "supplementary": [
+    {
+      "id": "s1",
+      "label": "Table S1",
+      "caption": "Expression by time point.",
+      "path": "figures/table-s1.png"
+    }
+  ],
+  "references": [
+    { "id": "r1", "text": "Placeholder A. A reference. 2020.", "doi": "10.5555/reference.1" },
+    { "id": "r2", "text": "Example B. A web resource.", "url": "https://example.org/resource" }
   ]
 }
 ```
 
 | Property | Required | Notes |
 | --- | --- | --- |
-| `schema`, `doi`, `version`, `title`, `authors`, `datePublished`, `abstract` | Yes | `datePublished` is `YYYY-MM-DD` |
+| `schema` | Yes | Exactly `quod-preprint/1` |
+| `doi` | Yes | Bare DOI, such as `10.5555/x`, without a URL prefix |
+| `version`, `title`, `abstract` | Yes | Non-empty strings |
+| `authors` | Yes | At least one name |
+| `datePublished` | Yes | `YYYY-MM-DD` |
 | `license` | Yes | `cc_by` or `cc0` |
-| `sections` | Yes | `id`, `heading`, `paragraphs`; optional `level`, `subsections` |
+| `sections` | Yes | At least one. Each has `id`, `heading`, `paragraphs`; optional `level` (1 or more) and `subsections` |
 | `figures` | No | `id`, `label`, `caption`, `path` |
 | `supplementary` | No | `id`, `label`; optional `caption`, `path` |
 | `references` | No | `id`, `text`; optional `doi`, `url` |
 
 Unknown properties are rejected.
+
+A relative `path` names a file in the crate folder that `build` copies into the page, so the file must exist when you build. A remote URL is not fetched or embedded.
