@@ -9,7 +9,7 @@ npx quod-bio <command> [options]
 
 | Command | Purpose |
 | --- | --- |
-| [`init`](#init) | Start a new Quod from a paper and its data |
+| [`init`](#init) | Start a new Quod: a starter, your CSV files or a preprint |
 | [`check`](#check) | Validate a Quod against the spec |
 | [`build`](#build) | Build the static page |
 | [`dev`](#dev) | Preview the page locally |
@@ -23,25 +23,72 @@ npx quod-bio <command> [options]
 ## init
 
 ```bash
-quod-bio init [dir] [--slug <slug>] [--title <title>] [--doi <doi>] [--force]
+quod-bio init [dir] [--from-dir <folder>] [--from-doi <doi>] [--slug <slug>] [--title <title>] [--doi <doi>] [--force]
 ```
 
+<ParamField path="--from-dir" type="string">
+  Make a Quod from the `.csv` files in this folder. See [start from your own files](#start-from-your-own-files).
+</ParamField>
+<ParamField path="--from-doi" type="string">
+  Fill in a bioRxiv or medRxiv preprint's metadata. Uses the network. See [start from a preprint](#start-from-a-preprint).
+</ParamField>
 <ParamField path="--slug" type="string">
-  Lowercase letters, digits and single hyphens. Defaults to the folder name, slugified, or `my-quod`.
+  Lowercase letters, digits and single hyphens. Defaults to the folder name, slugified, or `my-quod`. With `--from-doi` it defaults to the preprint title, slugified and cut at about 60 characters.
 </ParamField>
 <ParamField path="--title" type="string" default="Untitled Quod">
-  Paper title.
+  Title of the paper or dataset. Not allowed with `--from-doi`, which uses the preprint's title.
 </ParamField>
 <ParamField path="--doi" type="string" default="10.5555/example">
-  Preprint DOI. A `https://doi.org/` or `doi:` prefix is removed.
+  The starter's placeholder preprint DOI. A `https://doi.org/` or `doi:` prefix is removed. Not allowed with `--from-dir` or `--from-doi`.
 </ParamField>
 <ParamField path="--force" type="boolean">
   Replace existing starter files.
 </ParamField>
 
-Creates `ro-crate-metadata.json`, `preprint.json`, `PROMPT.md`, `README.md`, `data/example.csv`, `data/example.schema.json`, `graphs/overview.js`, `.gitattributes` and `.gitignore`.
+Without `--from-dir` or `--from-doi`, `init` works offline and creates a starter of placeholders: `ro-crate-metadata.json`, `preprint.json`, `PROMPT.md`, `README.md`, `data/example.csv`, `data/example.schema.json`, `graphs/overview.js`, `.gitattributes` and `.gitignore`.
 
 Without `--force`, `init` stops if it would overwrite a crate file. An existing `README.md`, `.gitattributes` or `.gitignore` is always left in place, except that `--force` replaces `README.md`.
+
+### Start from your own files
+
+```bash
+quod-bio init my-data --from-dir ./csvs
+```
+
+This makes a dataset-only Quod, with no `preprint.json` and no graphs, that is ready for `check` and `dev`.
+
+- **Which files:** every `.csv` directly in the folder. Subfolders, other file types and names starting with `.` are ignored. Your originals are not changed.
+- **Normalization:** each file is copied to `data/<table>.csv` as UTF-8 with no byte-order mark and LF line endings. The table name is the file name lowercased, with accents removed and other characters turned into `_`.
+- **Schema inference:** each column gets a [Frictionless](/standard/schemas#tables) type: `boolean`, `integer`, `number` or `string`. `NA`, `NaN`, `null` and `N/A` are read as missing and recorded in `missingValues`. Values with a leading zero, such as `007`, stay strings.
+- **Primary key:** chosen only from the first column or a column named `id`, `*_id`, `sample` or `gene*`, and only if it is text or integer, complete and unique.
+
+Replace the placeholders it writes: the description, authors, headline finding, column descriptions, units and `quod:sources`. The licence is set to CC BY 4.0, so change it if your data is CC0.
+
+`init` stops without writing anything if the folder has no `.csv` files, two files map to the same table name, a file is not valid UTF-8, or a CSV is malformed (for example a row with the wrong number of values).
+
+### Start from a preprint
+
+```bash
+quod-bio init my-paper --from-doi 10.1101/2026.01.01.000000
+```
+
+`init` asks the public bioRxiv API, which also serves medRxiv, for the **latest version** of the preprint. It imports the title, authors, abstract, date, version and licence into `preprint.json` and the crate. The rest of the paper's text is not imported: the only section is the abstract.
+
+<Warning>
+The preprint must be licensed **CC BY 4.0 or CC0 1.0**. For any other licence, or an unknown DOI, `init` reports it and writes nothing.
+</Warning>
+
+```text
+quod-bio: <doi> is on bioRxiv under the licence "cc_by_nc". Quod requires a CC BY 4.0 or CC0 1.0 preprint licence, so nothing was written.
+```
+
+Add your tables in the same run by combining the two options:
+
+```bash
+quod-bio init my-paper --from-doi 10.1101/2026.01.01.000000 --from-dir ./csvs
+```
+
+After either import, `init` runs `check`. If files already in the folder make the new Quod invalid, it prints the problems and exits with code `1`.
 
 ## check
 
@@ -116,7 +163,10 @@ All problems found are reported together, with two exceptions: a table stops lis
 
 | Failure | Example message |
 | --- | --- |
-| Missing `ro-crate-metadata.json` or `preprint.json` | `file is missing` |
+| Missing `ro-crate-metadata.json` | `file is missing` |
+| No content: no `preprint.json`, `data/` file or graph | `entity "./" /hasPart: must contain at least 1 valid item(s): preprint.json, a data/ file or a graphs/ module` |
+| `preprint.json` exists but is not listed | `file is not listed in the root hasPart` |
+| `preprint.json` is listed but `isBasedOn` is missing | `entity "./": must have required property 'isBasedOn'` |
 | Invalid JSON | `invalid JSON: …` |
 | Symbolic link, or a subfolder inside `data/` or `graphs/` | `must be a regular file, not a link or folder` |
 | Descriptor breaks the [JSON Schema](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-crate.schema.json) (missing property, unknown `quod:` property, bad licence, slug or id pattern) | `entity "./": must have required property 'quod:slug'` |
@@ -148,7 +198,7 @@ Files whose names start with `.` are ignored.
 | Failure | Example message |
 | --- | --- |
 | No schema beside a CSV | `table schema for data/x.csv is missing` |
-| Bad table schema | `field "value" needs a description` |
+| Bad [table schema](/standard/schemas#tables) | `field "value" needs a description` |
 | Entity disagrees with the file name | `"data/x.csv" quod:tableName must be "x"` |
 | Header differs from the field names or their order | `header is [a, b] but the schema fields are [b, a]` |
 | Wrong number of values in a row | `expected 3 values, found 2` |
