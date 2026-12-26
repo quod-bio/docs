@@ -89,7 +89,7 @@ Annotations are hints for the client. The guarantees above do not depend on your
 | --- | --- |
 | `initialize` | Accepts protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`; any other request is answered with `2025-11-25`. Server info is `quod-bio` and the package version. |
 | `ping` | Returns `{}`. |
-| `tools/list` | The five tools below. |
+| `tools/list` | The six tools below. |
 | `tools/call` | Runs one tool. |
 
 Only the `tools` capability is offered: there are no resources or prompts. Notifications are ignored and JSON-RPC batches are accepted. Requests are handled one at a time, so a slow call delays the next one, including `ping`.
@@ -114,7 +114,8 @@ A tool that fails returns a normal result with `isError: true` and a plain-text 
 | `columns must be a non-empty array of column names` | `columns` is `[]` or not an array |
 | `filter needs exactly one of equals or contains` | Both or neither were given |
 | `unknown section "…"; sections: …` | Bad `id` for `quod_read_preprint` |
-| `preprint.json is missing or not valid JSON` | From `quod_read_preprint` |
+| `this crate has no preprint.json` | `quod_read_preprint` on a Quod without a paper |
+| `preprint.json is not a readable JSON file` | `quod_read_preprint` when the file is not valid JSON or not a regular file |
 | `ro-crate-metadata.json: …` | The descriptor is missing or not valid JSON |
 | `data/<name>.schema.json: …` | The table schema is malformed |
 | `data/<name>.csv, row …: …` | A row does not fit the schema. Querying and listing stop at the first problem; run `quod_check` for the full report. |
@@ -169,7 +170,7 @@ Each `inputSchema` says `additionalProperties: false`, but the server does not v
 | Property | Type | Source |
 | --- | --- | --- |
 | `title`, `slug`, `headline_finding`, `attribution` | string | Root `name`, `quod:slug`, `quod:headlineFinding`, `quod:attribution` |
-| `doi` | string | `preprint.json` `doi` |
+| `doi` | string | `preprint.json` `doi`. Omitted when the Quod has no `preprint.json`, such as a [dataset-only Quod](/cli/overview#start-from-your-own-files) |
 | `license` | string | Root licence URI |
 | `authors` | string[] | `Person` names in order |
 | `curation_notes` | string[] | `quod:curationNotes` |
@@ -264,12 +265,89 @@ How filters compare:
   "rows": [
     { "sample": "s4", "value": 2.1 },
     { "sample": "s5", "value": 2.6 }
+  ],
+  "truncated": false,
+  "next_offset": 2
+}
+```
+</CodeGroup>
+
+Rows come back in file order. `limit` in the result is the value actually applied.
+
+#### Row byte cap and paging
+
+| Result property | Type | Meaning |
+| --- | --- | --- |
+| `truncated` | boolean | `true` when the byte cap ended the page before `limit` or the last matching row |
+| `next_offset` | number \| null | The `offset` of the next page, or `null` when no matching rows remain |
+
+The `rows` array is capped at **64 KB: 65,536 UTF-8 bytes** of compact JSON, after `columns` is applied. Rows are never cut in half. The first row of a page is always returned, even if it alone exceeds the cap, so every page makes progress.
+
+To page, pass `next_offset` back as `offset` until it is `null`. Do not add `limit` to `offset`: a truncated page holds fewer than `limit` rows, so you would skip some.
+
+### quod_summarize_table
+
+Per-column statistics of one whole table, so an assistant can understand it without paging through the rows.
+
+```json Input schema
+{ "type": "object", "properties": { "table": { "type": "string" } }, "required": ["table"], "additionalProperties": false }
+```
+
+It takes no filter or column list. Like every tool it is annotated `readOnlyHint: true` and `openWorldHint: false`.
+
+<CodeGroup>
+```json Arguments
+{ "table": "example" }
+```
+
+```json Result
+{
+  "table": "example",
+  "row_count": 6,
+  "columns": [
+    {
+      "name": "sample", "type": "string", "unit": null,
+      "non_null": 6, "null_count": 0, "distinct_count": 6, "distinct_capped": false,
+      "top_values": [
+        { "value": "s1", "count": 1 },
+        { "value": "s2", "count": 1 },
+        { "value": "s3", "count": 1 },
+        { "value": "s4", "count": 1 },
+        { "value": "s5", "count": 1 }
+      ]
+    },
+    {
+      "name": "group", "type": "string", "unit": null,
+      "non_null": 6, "null_count": 0, "distinct_count": 2, "distinct_capped": false,
+      "top_values": [
+        { "value": "control", "count": 3 },
+        { "value": "treated", "count": 3 }
+      ]
+    },
+    {
+      "name": "value", "type": "number", "unit": "arbitrary units",
+      "non_null": 5, "null_count": 1, "distinct_count": 5, "distinct_capped": false,
+      "min": 1.2, "max": 2.6, "mean": 1.94
+    }
   ]
 }
 ```
 </CodeGroup>
 
-Rows come back in file order. `limit` in the result is the value actually applied. To page, add `limit` to `offset` until `offset` reaches `matched_rows`.
+| Column property | Present | Meaning |
+| --- | --- | --- |
+| `name`, `type`, `unit` | Always | From the table schema; `unit` is `null` if not declared |
+| `non_null`, `null_count` | Always | Cells with a value, and missing cells |
+| `distinct_count` | Always | Distinct non-missing values, counted up to 10,000 |
+| `distinct_capped` | Always | `true` when there are more than 10,000 distinct values |
+| `min`, `max`, `mean` | `integer` and `number` columns with at least one value | Over every non-missing value |
+| `top_values` | `string` and `boolean` columns | Up to five `{ value, count }`, most frequent first; ties go to the value that sorts first |
+
+Once a column reaches the cap, `top_values` ranks only the 10,000 values already tracked, so a frequent value that first appears later is not listed.
+
+A string longer than 200 characters appears in `top_values` as a preview of its first 200 characters followed by `…`, with `"value_truncated": true`. It is counted by a SHA-256 hash of the full string, so two long values with the same opening stay distinct.
+
+To save memory, this tool does not check `primaryKey` uniqueness, so a duplicate key is not an error here. Use `quod_check` for that. A cell that does not fit its column type is still an error.
 
 ### quod_check
 
@@ -317,6 +395,8 @@ A crate that fails validation is **not** a tool error: the result has `ok: false
 ```
 </CodeGroup>
 
+On a Quod without `preprint.json` this tool returns the error `this crate has no preprint.json`.
+
 The section list is flattened: subsections follow their parent, and a section without `level` is listed as `1`. A section returned by `id` is the object from `preprint.json`, including any `subsections`. Figures, supplementary items and references are not exposed by this tool.
 
 ## Limits
@@ -324,11 +404,14 @@ The section list is flattened: subsections follow their parent, and a section wi
 | What | Limit |
 | --- | --- |
 | Rows per `quod_query_table` call | 50 by default, 500 at most |
-| Bytes per response | **None.** Cells, strings, sections and whole results are never truncated. |
+| `rows` in one `quod_query_table` result | 64 KB (65,536 UTF-8 bytes), except that the first row is always returned ([paging](#row-byte-cap-and-paging)) |
+| Distinct values per column in `quod_summarize_table` | Counted up to 10,000 |
+| Long values in `top_values` | Preview of 200 characters |
+| Other tools | No byte cap. Preprint sections and `quod_check` reports are returned whole. |
 | Columns per response | All, unless you pass `columns` |
 | Table or crate size | No fixed limit; time and memory grow with the data (below) |
 
-500 rows of a wide table with long text cells can fill a model's context. Ask for the `columns` you need and a small `limit`.
+The byte cap covers the `rows` array of one copy of the result, and each result is sent [twice](#tools). A single very large row can still exceed it, so ask for the `columns` you need.
 
 ## Large data folders
 
@@ -336,9 +419,10 @@ The server keeps no index and no cache between calls. Every call starts again fr
 
 1. **Every tool call** loads the crate, which reads every file in `data/` and `graphs/` once to compute its SHA-256. This includes `quod_inspect_crate` and `quod_read_preprint`.
 2. **`quod_query_table`** then streams the whole CSV, even for `limit: 1`, to count `total_rows` and `matched_rows`.
-3. **`quod_list_tables`** and **`quod_check`** stream every table.
+3. **`quod_summarize_table`** streams the whole CSV of one table.
+4. **`quod_list_tables`** and **`quod_check`** stream every table.
 
-CSV rows are read in 64 KB chunks and not held in memory. But a table with a `primaryKey` keeps every key seen so far, to reject duplicates, so memory grows with the row count.
+CSV rows are read in 64 KB chunks and not held in memory. But for a table with a `primaryKey`, the other table tools and `quod_check` keep every key seen so far, to reject duplicates, so memory grows with the row count. `quod_summarize_table` skips that check and keeps at most 10,000 distinct values per column.
 
 Measured on one Windows 11 laptop with Node 24, for a three-column table with a string primary key (indicative only):
 

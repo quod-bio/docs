@@ -36,10 +36,10 @@ Quod is an open toolchain for developers and computational researchers. You give
 ```
 my-paper/
   ro-crate-metadata.json   # provenance, licences, tables, graphs
-  preprint.json            # the authors' text
-  PROMPT.md                # starter prompt for an AI assistant
+  preprint.json            # optional: the authors' text
+  PROMPT.md                # optional: starter prompt for an AI assistant
   data/                    # CSV tables and their schemas
-  graphs/                  # one ES module per interactive figure
+  graphs/                  # optional: one ES module per interactive figure
 ```
 
 `quod-bio check` validates the folder, `quod-bio build` compiles it into a page with [Croissant 1.0](http://mlcommons.org/croissant/1.0) metadata and `llms.txt`, and `quod-bio mcp` serves it to an assistant.

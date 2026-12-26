@@ -1,23 +1,25 @@
 ---
 title: "RO-Crate Profile & Package Layout"
-description: "Quod Standard v0.1: one paper and its data as a folder."
+description: "Quod Standard v0.1: one paper, or one dataset, as a folder."
 ---
 
-A Quod is a **Quod Profile of [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** with [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units. The profile URI is `https://quod.bio/spec/v0.1`. The specification is licensed CC BY 4.0.
+A Quod is a **Quod Profile of [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** with [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units. The profile URI is `https://quod.bio/spec/v0.1` and the `quod:` namespace is `https://quod.bio/ns/v0.1#`. These are identifiers written into each crate; `quod.bio` does not serve documents at these addresses yet. The specification is licensed CC BY 4.0.
 
 ## Package layout
 
 ```
 ro-crate-metadata.json     # the descriptor
-preprint.json              # the authors' text
-README.md                  # human summary
-PROMPT.md                  # starter prompt for an AI assistant
+preprint.json              # optional: the authors' text
+README.md                  # optional human summary
+PROMPT.md                  # optional starter prompt for an AI assistant
 data/<name>.csv            # canonical tables: UTF-8, LF, one observation per row
 data/<name>.schema.json    # Frictionless Table Schema for that CSV
 data/<name>.json           # optional pre-cast JSON twin of the CSV
 data/<file>.<ext>          # optional non-tabular file (.nw, .nwk, .tre, .cif, .json)
-graphs/<id>.js             # one self-contained ES module per graph
+graphs/<id>.js             # optional: one self-contained ES module per graph
 ```
+
+Only `ro-crate-metadata.json` and **at least one content part** are required. A content part is `preprint.json`, a file in `data/` or a graph in `graphs/`. A paper with data and figures, a paper's text alone, a figure with its data and a bare dataset are all Quods.
 
 - **CSV is canonical.** A JSON twin is an array of row objects cast by the schema, with missing values as `null`. `build` generates twins and checks any you commit.
 - **No size limit.** The standard imposes no dataset size limit. You may keep large originals outside the package and link them in `quod:fullData`. See [data scale](#data-scale-and-large-datasets) for what that means in practice.
@@ -46,23 +48,23 @@ graphs/<id>.js             # one self-contained ES module per graph
 
 ### Root dataset
 
-`@id: "./"`, `@type: "Dataset"`. All properties are required except `quod:fullData`.
+`@id: "./"`, `@type: "Dataset"`. All properties are required except `quod:fullData`, and `isBasedOn` without a preprint.
 
 | Property | Value |
 | --- | --- |
-| `name` | Latest preprint title, verbatim |
-| `description` | Plain text, normally the abstract |
-| `datePublished` | `YYYY-MM-DD` of the latest preprint version |
+| `name` | Latest preprint title, verbatim; without a preprint, the dataset's title |
+| `description` | Plain text, normally the abstract or a description of the dataset |
+| `datePublished` | `YYYY-MM-DD` of the latest preprint version, or of the dataset |
 | `license` | CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`) or CC0 1.0 (`https://creativecommons.org/publicdomain/zero/1.0/`), as `{"@id": …}` |
 | `author` | `Person` references in paper order |
 | `publisher` | Reference to an `Organization` |
-| `isBasedOn` | The preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; datasets pinned to a commit SHA or record version |
+| `isBasedOn` | The preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; datasets pinned to a commit SHA or record version. Required and non-empty when `hasPart` lists `preprint.json`; otherwise optional and may be empty |
 | `quod:slug` | `^[a-z0-9]+(-[a-z0-9]+)*$` |
 | `quod:headlineFinding` | One verified sentence, at most 260 characters |
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
 | `quod:fullData` | Optional: `[{ name, contentSize, sha256, url, license }]`, with `contentSize` in bytes |
-| `hasPart` | `preprint.json`, `PROMPT.md`, every `data/` file and every graph, graphs in display order |
+| `hasPart` | `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these. List `PROMPT.md` if present (recommended) |
 
 Do not add other `quod:` properties; the JSON Schema rejects them.
 
@@ -72,6 +74,8 @@ For the file, table and graph entities, see [Data tables](/standard/schemas) and
 
 A crate conforms when it passes the JSON Schemas and these checks:
 
+- `ro-crate-metadata.json` exists and there is at least one content part;
+- a `preprint.json`, when present, matches its [format](/standard/schemas#preprint-format) and is listed in `hasPart`;
 - every `@id` is unique;
 - every `hasPart` and `conformsTo` reference resolves to an entity and a file;
 - every file in `data/` and `graphs/` is listed in `hasPart`;
@@ -80,7 +84,9 @@ A crate conforms when it passes the JSON Schemas and these checks:
 - each module's `meta` matches its entity;
 - CSVs validate against their schemas, and JSON twins and hashes match.
 
-Run all of them with [`quod-bio check`](/cli/overview#check). Symbolic links in a crate are rejected.
+Run all of them with [`quod-bio check`](/cli/overview#check). It requires neither `README.md` nor `PROMPT.md`. Symbolic links in a crate are rejected.
+
+The JSON Schemas are [`quod-crate.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-crate.schema.json), [`quod-preprint.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-preprint.schema.json) and [`quod-table.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-table.schema.json). These links need access to the source repository.
 
 ## Build outputs
 
@@ -91,8 +97,28 @@ Run all of them with [`quod-bio check`](/cli/overview#check). Symbolic links in 
 | `<head>` JSON-LD | The RO-Crate and a [Croissant 1.0](http://mlcommons.org/croissant/1.0) dataset |
 | `croissant.json` | The same Croissant description as a file |
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
-| `llms.txt` | Title, headline finding, licence, attribution, authors, links, and tables with columns and units |
+| `<link rel="alternate" type="text/markdown" href="llms.txt">` | Lets agents find `llms.txt` from the page |
+| `#quod-static` block in `index.html` | [Static summary](#reading-the-page-without-javascript) for readers without JavaScript |
+| `llms.txt` | Title, headline finding, licence, attribution, authors, links (including `preprint.json` if present), and tables with columns and units |
 | `sha256` | Lowercase hex of each `data/` file, written into the built crate |
+
+### Reading the page without JavaScript
+
+The built HTML is readable by `curl`, crawlers and AI agents. A static `<div id="quod-static">` block lists each table's name and columns with units, links to its CSV and schema, and links to `ro-crate-metadata.json`, `croissant.json` and `llms.txt`. With a preprint it also states the headline finding, and repeats the `preprint.json` abstract when the paper has its own "Abstract" section. In a browser with JavaScript the block is hidden and removed.
+
+### Pages without graphs or a preprint
+
+The page shows only the views the crate has content for. **Data** is always there, **Preprint** needs `preprint.json` and **Visualise** needs at least one graph.
+
+**Without graphs**, `build` writes a default view of each table into the HTML, with no code from you and readable with JavaScript off:
+
+- a summary card per column: non-null and missing counts; range and mean for numbers; unique count for text and booleans, with the top three values when values repeat;
+- a preview of the first 50 rows;
+- CSV, JSON and schema links.
+
+With JavaScript, readers can also filter and sort that preview. Both act on the rows shown, not the whole table.
+
+**Without `preprint.json`**, an **Overview** header takes the place of the paper (labelled **Dataset** when there are no graphs either). It shows the root `name`, authors, headline finding, description, date and licence, plus any curation notes and `quod:fullData` files.
 
 ### Croissant mapping
 

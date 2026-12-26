@@ -7,6 +7,10 @@ description: "Table schemas, non-tabular files and the preprint.json format."
 
 Each table is two files: `data/<name>.csv` and `data/<name>.schema.json`. Table names are `snake_case`.
 
+The schema format is defined by [`quod-table.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-table.schema.json) (JSON Schema draft 2020-12; the link needs access to the source repository). Its identifier is `https://quod.bio/spec/v0.1/schema/quod-table.schema.json`, which is not served yet. It describes the subset of Frictionless Table Schema that Quod reads; other Frictionless properties are allowed and ignored. Two rules are checked by `quod-bio check` instead: field names are unique, and `primaryKey` names declared fields.
+
+[`quod-bio init --from-dir`](/cli/overview#start-from-your-own-files) writes a first draft of these schemas from your CSVs.
+
 <CodeGroup>
 ```csv data/example.csv
 sample,group,value
@@ -170,7 +174,7 @@ The built page lists these files with their size, licence and link. Nothing down
 
 ## Preprint format
 
-The authors' own text, verbatim, in the `quod-preprint/1` format. Curation notes never go here; they go in `quod:curationNotes`.
+`preprint.json` is optional: a [dataset-only Quod](/standard/overview#package-layout) has none. When present, it holds the authors' own text, verbatim, in the `quod-preprint/1` format. Curation notes never go here; they go in `quod:curationNotes`.
 
 This example is invented to show every part of the format:
 

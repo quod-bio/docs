@@ -1,6 +1,6 @@
 ---
 title: "5-Minute Quickstart"
-description: "Create a starter Quod, validate it, preview it and publish it."
+description: "Start from your CSVs, a preprint or a starter, then validate, preview and publish."
 ---
 
 You need [Node.js](https://nodejs.org) 20 or later. Publishing to GitHub Pages also needs `git`.
@@ -10,19 +10,43 @@ You need [Node.js](https://nodejs.org) 20 or later. Publishing to GitHub Pages a
 </Warning>
 
 <Steps>
-  <Step title="Create a starter Quod">
-    ```bash
-    npx quod-bio init my-paper --title "My paper" --doi 10.1101/2026.01.01.000000
-    cd my-paper
-    ```
+  <Step title="Create a Quod">
+    Pick the path that matches what you have.
 
-    This writes a complete, valid package with a six-row example table and one example graph. Every value is a placeholder.
+    <Tabs>
+      <Tab title="My CSV files (30 seconds)">
+        ```bash
+        npx quod-bio init my-data --from-dir ./csvs
+        cd my-data
+        ```
+
+        Each CSV is normalized and gets an inferred table schema. No paper or graphs are needed. [Details](/cli/overview#start-from-your-own-files).
+      </Tab>
+      <Tab title="My preprint (30 seconds)">
+        ```bash
+        npx quod-bio init my-paper --from-doi 10.1101/2026.01.01.000000
+        cd my-paper
+        ```
+
+        Use your own bioRxiv or medRxiv DOI. It must be CC BY 4.0 or CC0 1.0. Add `--from-dir ./csvs` to include your tables. [Details](/cli/overview#start-from-a-preprint).
+      </Tab>
+      <Tab title="Starter template">
+        ```bash
+        npx quod-bio init my-paper --title "My paper" --doi 10.1101/2026.01.01.000000
+        cd my-paper
+        ```
+
+        This writes a complete, valid package with a six-row example table and one example graph. Every value is a placeholder.
+      </Tab>
+    </Tabs>
   </Step>
 
   <Step title="Check it">
     ```bash
     npx quod-bio check
     ```
+
+    The starter template prints:
 
     ```text
     check passed: 1 tables, 6 rows, 0 other files, 1 graphs
@@ -38,9 +62,9 @@ You need [Node.js](https://nodejs.org) 20 or later. Publishing to GitHub Pages a
   </Step>
 
   <Step title="Add your paper and data">
-    - Put the authors' text in `preprint.json` ([format](/standard/schemas#preprint-format)).
-    - Replace `data/example.csv` and its schema with your tables ([table schemas](/standard/schemas)).
-    - Replace the starter graph with your own ([authoring](/graphs/authoring)).
+    - Put the authors' text in `preprint.json`, if there is a paper ([format](/standard/schemas#preprint-format)).
+    - Add your tables, or replace the starter's `data/example.csv` and check inferred column descriptions and units ([table schemas](/standard/schemas)).
+    - Add graphs if you want them, or replace the starter graph ([authoring](/graphs/authoring)). Without graphs the page shows [default data views](/standard/overview#pages-without-graphs-or-a-preprint).
     - Update `ro-crate-metadata.json`: authors, licence, headline finding, sources.
     - Edit `PROMPT.md` and `README.md`.
   </Step>
