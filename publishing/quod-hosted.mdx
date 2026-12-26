@@ -3,20 +3,18 @@ title: "Publishing to quod.bio"
 description: "Sign in, claim a handle and publish to quod.bio/p/<handle>/<slug>."
 ---
 
-<Warning>
-**Not live yet.** Hosted publishing is being rolled out; until `https://quod.bio/auth` is available, `quod-bio login` cannot complete. Use [GitHub Pages](/publishing/github-pages) meanwhile.
-</Warning>
-
 <Steps>
   <Step title="Sign in">
     ```bash
     npx quod-bio login
     ```
 
-    Your browser opens `quod.bio/auth`. Continue with **GitHub**, or enter your email and then the 6-digit code sent to it. The page hands the session to the CLI on your machine.
+    Your browser opens `quod.bio/auth`; the CLI also prints the link, and waits 5 minutes. Continue with **GitHub**, or enter your email and then the 6-digit code sent to it. If the browser was already signed in, the page asks you to click **Continue as @your-handle** first.
+
+    The page then sends your session to the CLI as a form post to `127.0.0.1`, so run the browser on the same computer as the CLI. The terminal prints `Signed in as @your-handle`, and you can close the tab. The session moves to the terminal, which signs the browser out.
   </Step>
   <Step title="Claim your handle">
-    The first time, confirm a handle. It is part of every address you publish and **cannot be changed**.
+    The first time you sign in, the page asks you to confirm a handle before it returns to the terminal. It is part of every address you publish and **cannot be changed**.
 
     Handles are 1 to 39 lowercase letters, digits and hyphens, starting and ending with a letter or digit. Some names, such as `docs`, `auth` and `quod`, are reserved.
   </Step>
