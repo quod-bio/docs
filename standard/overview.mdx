@@ -20,7 +20,7 @@ graphs/<id>.js             # one self-contained ES module per graph
 ```
 
 - **CSV is canonical.** A JSON twin is an array of row objects cast by the schema, with missing values as `null`. `build` generates twins and checks any you commit.
-- **No size limit.** The standard imposes no dataset size limit. You may keep large originals outside the package and link them in `quod:fullData`. A host such as `quod.bio` may set [its own limits](/publishing/quod-hosted#hosted-limits).
+- **No size limit.** The standard imposes no dataset size limit. You may keep large originals outside the package and link them in `quod:fullData`. See [data scale](#data-scale-and-large-datasets) for what that means in practice.
 
 ## ro-crate-metadata.json
 
@@ -103,3 +103,67 @@ Run all of them with [`quod-bio check`](/cli/overview#check). Symbolic links in 
 | `cr:RecordSet` per table, `key` | `quod:tableName`, `primaryKey` |
 | `cr:Field` (`name`, `description`, column `source`) | Each schema field |
 | `sc:Text`, `sc:Integer`, `sc:Float`, `sc:Boolean` | `string`, `integer`, `number`, `boolean` |
+
+## Data scale and large datasets
+
+The standard sets no dataset size limit. That is a statement about the **format**. It is not a promise that every tool handles any size: in v0.1, `build` and browsers have practical ceilings.
+
+### What data/ can hold
+
+In v0.1, **tables are CSV only**. `data/` may also hold non-tabular `.nw`, `.nwk`, `.tre`, `.cif` and `.json` files.
+
+**Parquet, Arrow and in-browser DuckDB are not supported in v0.1.** They are deliberately left out to keep built pages lightweight, static files with no query engine to ship.
+
+### Where size matters
+
+| Component | How it handles data | What bounds it |
+| --- | --- | --- |
+| `quod-bio check` | Streams CSVs row by row. Primary keys are tracked in a set that grows past JavaScript's single-`Set` limit. | No fixed file-size cap. Time grows with size; memory grows with the number of primary keys. |
+| `quod-bio build` | Copies `data/` and writes a JSON twin of each table, then reads each twin back whole to count its rows | **A twin of about 512 MB**, Node's largest string. The twin is usually larger than the CSV. |
+| The page in a browser | Loads each graph's declared tables and files into memory as text, then parses the tables for every draw | **The reader's device.** This is the practical limit. |
+| `quod-bio mcp` | Re-reads `data/` on every call | [Latency and memory](/cli/mcp#large-data-folders) |
+| Hosted `quod.bio` | Accepts an upload | [50 MB, 200 files, 25 crates per account](/publishing/quod-hosted#hosted-limits) |
+
+A table can therefore pass `check` and still fail to `build`, with `Cannot create a string longer than 0x1fffffe8 characters`. In one test, a 261 MB CSV of 12 million rows passed `check` in 16 seconds; its 645 MB twin then stopped `build`.
+
+So keep interactive tables browser-sized, and test the built page on a phone.
+
+### Multi-GB datasets
+
+For sequencing reads, large matrices, Parquet, HDF5 or tarballs:
+
+1. Put compact, curated CSVs that drive your figures in `data/`.
+2. Record how each was derived in `quod:sources` and `quod:curationNotes`.
+3. Keep the full files in an archive such as Zenodo and point to them with [`quod:fullData`](/standard/schemas#full-data-outside-the-package): `name`, `contentSize`, `sha256`, `url` and `license`.
+
+### Hosted and self-hosted
+
+The 50 MB, 200-file and 25-crate caps belong to `quod.bio` only. [Self-hosting](/publishing/github-pages) has no upload limit of Quod's own, though your host has its limits (GitHub Pages included) and the `build` and browser ceilings above still apply.
+
+## Versioning, compatibility and CI
+
+### What a crate pins
+
+| Where | Identifier | Pins |
+| --- | --- | --- |
+| Descriptor `conformsTo` | `https://w3id.org/ro/crate/1.1` | RO-Crate 1.1 |
+| Descriptor `conformsTo` | `https://quod.bio/spec/v0.1` | The Quod profile |
+| `@context` | `https://w3id.org/ro/crate/1.1/context` and `quod: https://quod.bio/ns/v0.1#` | The meaning of `quod:` terms |
+| `preprint.json` `schema` | `quod-preprint/1` | The preprint format |
+
+The version is written into every crate, so an archived crate states which rules it was made against. The v0.1 JSON Schemas require these exact values.
+
+`quod-bio` follows [Semantic Versioning](https://semver.org). The intent is that `0.1.x` releases fix bugs, and that any incompatible profile change gets a new profile version that a crate opts into by declaring it, so v0.1 crates stay readable. SemVer itself makes no compatibility promise below 1.0, so pin the version you publish with (`quod-bio@0.1`) and keep your crate under version control.
+
+### Reference crates
+
+Two crates built from real papers are tested on Node 20 and 24 by the [CI workflow](https://github.com/quod-bio/quod/blob/main/.github/workflows/ci.yml):
+
+| Example | Shows |
+| --- | --- |
+| [`culex-pipiens-pangenome`](https://github.com/quod-bio/quod/tree/main/examples/culex-pipiens-pangenome) | Ten tables, two Newick trees, three graphs |
+| [`gpcr-basal-activity`](https://github.com/quod-bio/quod/tree/main/examples/gpcr-basal-activity) | Four tables and four graphs |
+
+These links need access to the [source repository](https://github.com/quod-bio/quod).
+
+For your own repository, copy the [GitHub Actions workflow](/cli/overview#check-in-ci).

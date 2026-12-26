@@ -68,57 +68,188 @@ On native Windows, if the client cannot start `npx`, use `"command": "cmd"` with
 If you [built from source](/quickstart#build-from-source), use `"command": "node"` with `"args": ["/path/to/quod/dist/cli/index.js", "mcp", "/absolute/path/to/my-paper"]`.
 </Note>
 
+## Read-only guarantees
+
+These come from the server's source (`cli/src/commands/mcp.ts`), not from a setting you can turn off.
+
+| Guarantee | How it holds |
+| --- | --- |
+| Tool annotations | Every tool declares `readOnlyHint: true` and `openWorldHint: false`. No `destructiveHint` or `idempotentHint` is set. |
+| No disk writes | The server only reads files. It creates no cache, index or temporary file. |
+| No network calls | It speaks newline-delimited JSON-RPC 2.0 on stdin and stdout and opens no sockets. (`npx` itself may contact npm to download the package.) |
+| Graph code never runs | `graphs/*.js` is parsed to read `meta`, never imported or executed. |
+| One folder | It serves the crate folder given on the command line. No tool takes a path: tables and sections are looked up by name among the crate's own. |
+| No symbolic links | A link in place of a root file, `data/`, `graphs/` or anything inside them is never followed. `quod_check` reports it. |
+
+Annotations are hints for the client. The guarantees above do not depend on your client honouring them.
+
+## Protocol
+
+| Method | Behaviour |
+| --- | --- |
+| `initialize` | Accepts protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`; any other request is answered with `2025-11-25`. Server info is `quod-bio` and the package version. |
+| `ping` | Returns `{}`. |
+| `tools/list` | The five tools below. |
+| `tools/call` | Runs one tool. |
+
+Only the `tools` capability is offered: there are no resources or prompts. Notifications are ignored and JSON-RPC batches are accepted. Requests are handled one at a time, so a slow call delays the next one, including `ping`.
+
+## Errors
+
+A tool that fails returns a normal result with `isError: true` and a plain-text message. It has no `structuredContent`.
+
+```json
+{
+  "content": [{ "type": "text", "text": "unknown table \"nope\"; tables: example" }],
+  "isError": true
+}
+```
+
+| Message | Cause |
+| --- | --- |
+| `unknown table "…"; tables: …` | No such table, or `table` was omitted |
+| `unknown column "…"; columns: …` | Bad name in `columns` or `filter.column` |
+| `limit must be an integer >= 1` | `limit` is `0`, fractional or not a number |
+| `offset must be an integer >= 0` | `offset` is negative, fractional or not a number |
+| `columns must be a non-empty array of column names` | `columns` is `[]` or not an array |
+| `filter needs exactly one of equals or contains` | Both or neither were given |
+| `unknown section "…"; sections: …` | Bad `id` for `quod_read_preprint` |
+| `preprint.json is missing or not valid JSON` | From `quod_read_preprint` |
+| `ro-crate-metadata.json: …` | The descriptor is missing or not valid JSON |
+| `data/<name>.schema.json: …` | The table schema is malformed |
+| `data/<name>.csv, row …: …` | A row does not fit the schema. Querying and listing stop at the first problem; run `quod_check` for the full report. |
+
+Protocol mistakes are JSON-RPC errors instead:
+
+| Code | Meaning |
+| --- | --- |
+| `-32700` | The line is not JSON |
+| `-32600` | Not a valid request |
+| `-32601` | Unknown method |
+| `-32602` | Unknown tool |
+| `-32603` | Internal error |
+
 ## Tools
 
-All five tools are read-only. Results come as JSON text and as `structuredContent`; a failed call returns `isError: true` with a message.
+A successful call returns the result twice: as JSON text in `content[0].text` and as `structuredContent`. The examples below show the result object. Properties with no value in the crate are left out. The tools declare input schemas only, not output schemas.
+
+<Note>
+Each `inputSchema` says `additionalProperties: false`, but the server does not validate arguments against it. Unknown arguments are ignored, so a misspelt `limt` silently gives the default.
+</Note>
 
 ### quod_inspect_crate
 
-No arguments.
+```json Input schema
+{ "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+```
 
-<ResponseField name="title, slug, doi, license" type="string" />
-<ResponseField name="headline_finding, attribution" type="string" />
-<ResponseField name="authors" type="string[]" />
-<ResponseField name="curation_notes" type="string[]" />
-<ResponseField name="tables" type="string[]" />
-<ResponseField name="files" type="object[]">
-  `path`, `key`, `name`, `encoding_format`.
-</ResponseField>
-<ResponseField name="graphs" type="object[]">
-  `path`, `title`, `subtitle`, `inputs`.
-</ResponseField>
+```json Result
+{
+  "title": "Demo paper",
+  "slug": "demo",
+  "doi": "10.5555/example",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "headline_finding": "Replace this with one verified sentence stating the main finding of your paper.",
+  "attribution": "Author Name. Demo paper. https://doi.org/10.5555/example (CC BY 4.0).",
+  "authors": ["Author Name"],
+  "curation_notes": ["Starter crate from `quod-bio init`: every value is a placeholder."],
+  "tables": ["example"],
+  "files": [],
+  "graphs": [
+    {
+      "path": "graphs/overview.js",
+      "title": "Example measurements by group",
+      "subtitle": "Mean value per sample group. Replace this starter graph with a figure from your paper.",
+      "inputs": { "tables": ["example"], "files": [] }
+    }
+  ]
+}
+```
+
+| Property | Type | Source |
+| --- | --- | --- |
+| `title`, `slug`, `headline_finding`, `attribution` | string | Root `name`, `quod:slug`, `quod:headlineFinding`, `quod:attribution` |
+| `doi` | string | `preprint.json` `doi` |
+| `license` | string | Root licence URI |
+| `authors` | string[] | `Person` names in order |
+| `curation_notes` | string[] | `quod:curationNotes` |
+| `tables` | string[] | Table names in `hasPart` order |
+| `files` | object[] | `path`, `key`, `name`, `encoding_format` for each non-tabular file |
+| `graphs` | object[] | `path`, `title`, `subtitle`, `inputs` |
 
 ### quod_list_tables
 
-No arguments.
+```json Input schema
+{ "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+```
 
-<ResponseField name="tables" type="object[]">
-  `name`, `row_count`, `primary_key` (array or `null`) and `columns` of `name`, `type`, `unit` (or `null`), `description`.
-</ResponseField>
+```json Result
+{
+  "tables": [
+    {
+      "name": "example",
+      "row_count": 6,
+      "primary_key": ["sample"],
+      "columns": [
+        { "name": "sample", "type": "string", "unit": null, "description": "Sample identifier." },
+        { "name": "group", "type": "string", "unit": null, "description": "Sample group." },
+        { "name": "value", "type": "number", "unit": "arbitrary units", "description": "Measured value." }
+      ]
+    }
+  ]
+}
+```
+
+`primary_key` is always an array, or `null` when the schema declares none. `row_count` excludes the header and is counted by reading every table in full.
 
 ### quod_query_table
 
-<ParamField body="table" type="string" required>
-  Table name.
-</ParamField>
-<ParamField body="limit" type="integer" default="50">
-  Rows to return. At most 500 per call.
-</ParamField>
-<ParamField body="offset" type="integer" default="0">
-  Matching rows to skip. Use it to page.
-</ParamField>
-<ParamField body="columns" type="string[]">
-  Columns to return. Defaults to all.
-</ParamField>
-<ParamField body="filter" type="object">
-  `column`, plus exactly one of `equals` (exact value, `null` matches missing) or `contains` (case-insensitive substring).
-</ParamField>
+```json Input schema
+{
+  "type": "object",
+  "properties": {
+    "table": { "type": "string" },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 500 },
+    "offset": { "type": "integer", "minimum": 0 },
+    "filter": {
+      "type": "object",
+      "description": "Exactly one of equals (exact value) or contains (case-insensitive substring).",
+      "properties": {
+        "column": { "type": "string" },
+        "equals": { "type": ["string", "number", "boolean", "null"] },
+        "contains": { "type": "string" }
+      },
+      "required": ["column"],
+      "additionalProperties": false
+    },
+    "columns": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+  },
+  "required": ["table"],
+  "additionalProperties": false
+}
+```
+
+| Argument | Default | Behaviour |
+| --- | --- | --- |
+| `table` | required | A table name |
+| `limit` | `50` | Rows returned. A value above 500 is reduced to 500; below 1 is an error. |
+| `offset` | `0` | **Matching** rows to skip |
+| `columns` | all | Columns returned, in the order you list them |
+| `filter` | none | One column, one condition |
+
+How filters compare:
+
+- `equals` is exact on the cast value. A string given for a non-string column is cast first, so `"2.10"` matches the number `2.1`. A string that cannot be cast matches nothing and is not an error.
+- `equals: null` matches missing values. A number given for a `string` column never matches.
+- `contains` is a case-insensitive substring of the value written as text. Missing values never match.
+- There is no sorting, range comparison, joining or aggregation.
 
 <CodeGroup>
 ```json Arguments
 {
   "table": "example",
   "filter": { "column": "group", "equals": "treated" },
+  "columns": ["sample", "value"],
   "limit": 2
 }
 ```
@@ -131,21 +262,94 @@ No arguments.
   "offset": 0,
   "limit": 2,
   "rows": [
-    { "sample": "s4", "group": "treated", "value": 2.1 },
-    { "sample": "s5", "group": "treated", "value": 2.6 }
+    { "sample": "s4", "value": 2.1 },
+    { "sample": "s5", "value": 2.6 }
   ]
 }
 ```
 </CodeGroup>
 
+Rows come back in file order. `limit` in the result is the value actually applied. To page, add `limit` to `offset` until `offset` reaches `matched_rows`.
+
 ### quod_check
 
-No arguments. Returns the same report as [`quod-bio check --json`](/cli/overview#check).
+```json Input schema
+{ "type": "object", "properties": {}, "required": [], "additionalProperties": false }
+```
+
+Returns the same report as [`quod-bio check --json`](/cli/overview#json-report):
+
+```json Result
+{ "ok": true, "errors": [], "summary": { "tables": 1, "rows": 6, "files": 0, "graphs": 1 } }
+```
+
+A crate that fails validation is **not** a tool error: the result has `ok: false` and the problems in `errors`.
 
 ### quod_read_preprint
 
-<ParamField body="id" type="string">
-  A section id.
-</ParamField>
+```json Input schema
+{ "type": "object", "properties": { "id": { "type": "string" } }, "required": [], "additionalProperties": false }
+```
 
-Without `id`, returns `doi`, `version`, `title`, `authors`, `datePublished`, `license`, `abstract` and `sections` (`id`, `heading`, `level`). With `id`, returns `{ "section": … }`, including its paragraphs.
+<CodeGroup>
+```json Without id
+{
+  "doi": "10.5555/example",
+  "version": "1",
+  "title": "Demo paper",
+  "authors": ["Author Name"],
+  "datePublished": "2026-12-26",
+  "license": "cc_by",
+  "abstract": "Replace this with the abstract, verbatim from your preprint.",
+  "sections": [{ "id": "results", "heading": "Results", "level": 1 }]
+}
+```
+
+```json With id "results"
+{
+  "section": {
+    "id": "results",
+    "heading": "Results",
+    "level": 1,
+    "paragraphs": ["Replace this with your text."]
+  }
+}
+```
+</CodeGroup>
+
+The section list is flattened: subsections follow their parent, and a section without `level` is listed as `1`. A section returned by `id` is the object from `preprint.json`, including any `subsections`. Figures, supplementary items and references are not exposed by this tool.
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| Rows per `quod_query_table` call | 50 by default, 500 at most |
+| Bytes per response | **None.** Cells, strings, sections and whole results are never truncated. |
+| Columns per response | All, unless you pass `columns` |
+| Table or crate size | No fixed limit; time and memory grow with the data (below) |
+
+500 rows of a wide table with long text cells can fill a model's context. Ask for the `columns` you need and a small `limit`.
+
+## Large data folders
+
+The server keeps no index and no cache between calls. Every call starts again from disk:
+
+1. **Every tool call** loads the crate, which reads every file in `data/` and `graphs/` once to compute its SHA-256. This includes `quod_inspect_crate` and `quod_read_preprint`.
+2. **`quod_query_table`** then streams the whole CSV, even for `limit: 1`, to count `total_rows` and `matched_rows`.
+3. **`quod_list_tables`** and **`quod_check`** stream every table.
+
+CSV rows are read in 64 KB chunks and not held in memory. But a table with a `primaryKey` keeps every key seen so far, to reject duplicates, so memory grows with the row count.
+
+Measured on one Windows 11 laptop with Node 24, for a three-column table with a string primary key (indicative only):
+
+| Rows | CSV size | `quod_query_table` | `quod_list_tables` | Peak memory |
+| --- | --- | --- | --- | --- |
+| 100,000 | 2 MB | 0.1 s | 0.1 s | about 90 MB |
+| 1,000,000 | 21 MB | 1 s | 1 s | about 300 MB |
+| 5,000,000 | 107 MB | 6 s | 6.5 s | about 800 MB |
+
+Practical advice:
+
+- Keep tidy, figure-driving tables in `data/`. Link multi-GB raw files from [`quod:fullData`](/standard/schemas#full-data-outside-the-package); the server never reads or downloads them.
+- A large file in `data/` slows every call, even calls that do not use it.
+- A very large table may exceed your MCP client's tool timeout or Node's default memory limit. Split it, or filter it down before adding it to the crate.

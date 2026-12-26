@@ -139,18 +139,88 @@ export default async function render({ data }) {
 
 ## Security model
 
-Graph code is untrusted. It runs only in an iframe with exactly `sandbox="allow-scripts"` (never `allow-same-origin`) under this Content Security Policy:
+Graph code is untrusted. Several independent layers contain it:
+
+| Layer | What it does |
+| --- | --- |
+| Opaque-origin iframe | Exactly `sandbox="allow-scripts"`, never `allow-same-origin`. The graph cannot read the page's DOM, cookies or storage, open pop-ups, or navigate the top window. |
+| Frame CSP | Blocks every network load (below) |
+| Page CSP | Every built page sets `frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'`, so a graph cannot navigate its own iframe to another site. Hosted `quod.bio` applies a stricter page policy that also has `frame-src 'none'`. |
+| WebRTC removal | CSP does not cover WebRTC, so its constructors are removed before your code loads |
+| Navigation teardown | If the iframe loads a second time, the page removes it and shows `This graph tried to leave its sandbox and was stopped.` |
+| Narrow message channel | The page reads only a render status, a hover flag, an error string (cut to 300 characters) and PNG bytes |
+
+The frame's policy:
 
 ```
 default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline';
 img-src data: blob:; font-src data:; connect-src 'none'
 ```
 
+The [viewer tests](https://github.com/quod-bio/quod/blob/main/cli/test/page.test.ts) run a hostile graph in a real browser against these rules.
+
+The sandbox limits what a graph can reach. It does not limit how much CPU or memory it uses, and it does not check that a figure is truthful. Read graph code before you publish it.
+
+### Network access
+
+**None.** `fetch`, XHR, WebSocket, remote images, scripts, fonts, `import()` of a URL and beacons are all blocked. Only `data:` and `blob:` images and `data:` fonts load.
+
 <Warning>
 No `fetch`, remote URLs, CDN scripts or `import` statements. Use the injected libraries and `data`. Write data text only with `textContent` or `kit.svg`, never `innerHTML`.
 </Warning>
 
-WebRTC constructors are removed before your code runs, and an iframe that navigates away is removed from the page.
+### How code and data get in
+
+`quod-bio build` puts everything a graph needs into the site:
+
+- **Libraries**, bundled into one script: Observable Plot 0.6.16, d3 7.9.0, three 0.169.0, `OrbitControls` and `RoomEnvironment`.
+- **Fonts**, self-hosted WOFF2 (Newsreader, Schibsted Grotesk, IBM Plex Mono), embedded in the frame as `data:` URIs.
+- **The frame document**: the page inlines the libraries, fonts and runtime into each iframe's `srcdoc`, so the frame requests nothing.
+
+The page, not the graph, fetches your module and its declared inputs from its own site, then passes them in one `postMessage`: `data.tables` from the cast JSON twins and `data.files` as UTF-8 strings. The module is imported from a `blob:` URL.
+
+Each graph has its own iframe with its own copy of the libraries, started as it comes within 800 px of the screen.
+
+## When a graph fails
+
+A failure stays inside its own iframe. Other figures, the preprint and the data view keep working.
+
+When the runtime catches an error, the figure area is blanked, **Reset view** and **Download PNG** are disabled, and this line appears under it:
+
+```text
+This graph could not be drawn: <error message>
+```
+
+| What goes wrong | What the reader sees |
+| --- | --- |
+| Syntax error | `quod-bio check` and `build` reject it first. With `--skip-check`, the message above. |
+| No default export | `…: the graph has no default render() export` |
+| `render` throws or rejects | The message above. A later resize or theme change draws again, and restores the figure if that draw succeeds. |
+| `reset()` throws | The same message and disabled buttons, until a redraw succeeds |
+| `destroy()` throws | Nothing. It is logged to the console and the redraw continues. |
+| `render` never resolves | `Loading graph…` stays. There is no render timeout. |
+| Infinite loop | There is no watchdog; it can freeze the tab |
+| Error in your own event handler or timer | Nothing. It is only logged to the console. |
+| `onExportReady` never called | The figure works. **Download PNG** fails after 15 seconds: `The PNG could not be made: the graph never called onExportReady` |
+| Export payload has no visible `<svg>` or canvas | `The PNG could not be made: onExportReady gave no visible <svg>` (or `gave no canvas`) |
+| Export gets no answer in 30 seconds | `The PNG could not be made: the graph did not answer` |
+| WebGL cannot start | `…: Error creating WebGL context.` |
+| WebGL context lost | No message. The canvas can go blank while the buttons stay enabled. |
+
+<Note>
+After a syntax error or a missing default export, a redraw can replace the message with a less helpful `TypeError`, such as `a.default is not a function`. The first error in the console is the real cause.
+</Note>
+
+The runtime does not handle WebGL context loss. three.js logs `THREE.WebGLRenderer: Context Lost.` and restores only if the browser fires `webglcontextrestored`. A resize or theme change runs `render` again with a new renderer, and **Download PNG** uses a separate offscreen pass. If your figure needs to say something when the context goes, listen for `webglcontextlost` on your canvas and remove the listener in `destroy()`.
+
+### Find the error in quod-bio dev
+
+1. Run `quod-bio dev` and open `http://127.0.0.1:4173`.
+2. Open your browser's developer tools and the **Console**. The runtime logs the full error and stack from inside the iframe.
+3. To step through code, look in **Sources** for the `blob:` module belonging to the iframe.
+4. Save your fix, wait for `reloaded` in the terminal, then refresh the browser.
+
+The terminal shows only build and `check` problems, never runtime errors. A failed build keeps serving the last good page, so read the terminal if a change seems to have no effect.
 
 ## Sizes to test
 

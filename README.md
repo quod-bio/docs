@@ -12,11 +12,12 @@ Open <http://localhost:3000>. Before opening a pull request, run:
 
 ```sh
 npx mint validate
-npx mint broken-links
+npx mint broken-links --check-anchors
 ```
 
 ## Editing
 
+- `style.css` holds the Quod styling (Mintlify loads it automatically); `fonts/` self-hosts IBM Plex Mono. It targets Mintlify's markup, so look at both themes after upgrading `mint`.
 - `docs.json` holds the theme and navigation. Every page listed there is an `.mdx` file with `title` and `description` frontmatter.
 - The source of truth is [`quod-bio/quod`](https://github.com/quod-bio/quod): `spec/SPEC.md`, `cli/src/` and `page/src/`. Verify commands, flags and fields there.
 - Upload limits belong to hosted `quod.bio` publishing only. The open standard has no size limit.

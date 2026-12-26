@@ -5,11 +5,31 @@ description: "Turn a paper and its data into a validated RO-Crate, a local MCP s
 
 Quod is an open toolchain for developers and computational researchers. You give it a paper and its data as a folder. You get:
 
-- a **validated [RO-Crate](https://w3id.org/ro/crate/1.1)** with typed tables, units and provenance,
-- a **local, read-only MCP server** so an AI assistant can query the tables,
-- an **interactive static page** whose graphs run in a locked-down sandbox.
+<div className="quod-hero">
+  <div className="quod-hero__grid">
+    <div className="quod-hero__cell">
+      <span className="quod-hero__label">quod-bio check</span>
+      <span className="quod-hero__name">A validated RO-Crate</span>
+      <span className="quod-hero__text">Typed tables, units and provenance.</span>
+    </div>
+    <div className="quod-hero__cell">
+      <span className="quod-hero__label">quod-bio mcp</span>
+      <span className="quod-hero__name">A local MCP server</span>
+      <span className="quod-hero__text">Read-only, so an AI assistant can query the tables.</span>
+    </div>
+    <div className="quod-hero__cell">
+      <span className="quod-hero__label">quod-bio build</span>
+      <span className="quod-hero__name">An interactive page</span>
+      <span className="quod-hero__text">Static, with graphs in a locked-down sandbox.</span>
+    </div>
+  </div>
+  <div className="quod-hero__actions">
+    <a className="quod-btn quod-btn--lime" href="/quickstart">Start the quickstart</a>
+    <a className="quod-btn" href="/standard/overview">Read the standard</a>
+  </div>
+</div>
 
-There is no lock-in. A Quod is plain files: CSV, JSON and JavaScript. It works on your machine, on GitHub Pages, on any static host, or on `quod.bio`.
+[RO-Crate](https://w3id.org/ro/crate/1.1) is the packaging standard underneath. There is no lock-in. A Quod is plain files: CSV, JSON and JavaScript. It works on your machine, on GitHub Pages, on any static host, or on `quod.bio`.
 
 ## How it fits together
 
@@ -24,7 +44,7 @@ my-paper/
 
 `quod-bio check` validates the folder, `quod-bio build` compiles it into a page with [Croissant 1.0](http://mlcommons.org/croissant/1.0) metadata and `llms.txt`, and `quod-bio mcp` serves it to an assistant.
 
-The open standard has **no dataset size limit**. Only hosted publishing on `quod.bio` has [upload limits](/publishing/quod-hosted#hosted-limits).
+The open standard has **no dataset size limit**. Individual tools have [practical ceilings](/standard/overview#data-scale-and-large-datasets), and hosted publishing on `quod.bio` has [upload limits](/publishing/quod-hosted#hosted-limits).
 
 ## Start here
 
@@ -35,7 +55,7 @@ The open standard has **no dataset size limit**. Only hosted publishing on `quod
   <Card title="CLI reference" icon="terminal" href="/cli/overview">
     Every command and flag.
   </Card>
-  <Card title="The Quod Standard" icon="package" href="/standard/overview">
+  <Card title="The Quod Standard" icon="box" href="/standard/overview">
     The RO-Crate profile behind every Quod.
   </Card>
   <Card title="Custom graphs" icon="chart-scatter" href="/graphs/authoring">
