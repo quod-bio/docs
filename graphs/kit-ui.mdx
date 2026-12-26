@@ -1,0 +1,93 @@
+---
+title: "kit, kit.ui & Design Tokens"
+description: "Drawing helpers, accessible controls, theme tokens and refinement guidelines."
+---
+
+`kit` is passed to every [`render`](/graphs/authoring#the-render-contract) call.
+
+## kit
+
+| Member | Contract |
+| --- | --- |
+| `kit.ND_LABEL` | `"n.d."` |
+| `kit.svg(tag, attrs?, text?)` | Returns a namespaced `SVGElement`; `text` is set as `textContent` |
+| `kit.layout({ width, height, compact })` | Returns `{ top, right, bottom, left, innerW, innerH }` |
+| `kit.plotStyle(theme, lay)` | Observable Plot size, margin and style defaults, to spread into options |
+| `kit.axisTitles(svgEl, { x?, y?, width, height, lay, theme })` | Appends axis titles to the SVG |
+| `kit.ndMarker(cx, cy, r, theme)` | Hollow `warm` circle for a missing value |
+| `kit.labelCanvas(lines, opts)` | Transparent text `HTMLCanvasElement` for WebGL overlays |
+| `kit.tooltip(root, theme)` | Returns `{ show(event, lines), hide(), destroy() }`; handles pointer and touch-tap |
+
+`kit.labelCanvas` takes `lines: string[]` and `opts`: `{ theme, size?, color?, font?: 'sans'|'mono', align?: 'left'|'center'|'right', pixelRatio }`.
+
+Tooltips show plain text, one line per array item.
+
+## kit.ui
+
+Accessible controls styled for the current theme. Use them instead of native controls. They are excluded from PNG export, and their setters do not fire `onChange`.
+
+| Member | Returns |
+| --- | --- |
+| `kit.ui.controlBar(root, { hint?, compact? })` | `{ el, controlsEl, setHint(text) }` |
+| `kit.ui.segmented(parent, { label?, options: [{ value, label }], value, onChange })` | `{ el, setValue(v) }` |
+| `kit.ui.select(parent, { label?, options: [{ value, label, marker? }], value, onChange })` | `{ el, setValue(v), destroy() }` |
+| `kit.ui.toggle(parent, { label, checked, onChange })` | `{ el, setChecked(b) }` |
+| `kit.ui.search(parent, { placeholder, options, minChars?, onSelect })` | `{ el, clear() }` |
+
+- `controlBar` shows a one-line hint, right-aligned on desktop and below the controls when compact.
+- `select` is a keyboard-accessible listbox. `marker` is a CSS colour or a DOM node. Call `destroy()` from your graph's `destroy()`.
+- `search` is a type-ahead over `[{ value, label }]`. `minChars` defaults to `3`; `onSelect` receives the `value`.
+- `parent` is normally `controlBar(...).controlsEl`.
+
+```js
+let selected = 'mean';
+const bar = embed ? null : kit.ui.controlBar(root, { hint: 'Choose a measure.', compact });
+const picker = bar && kit.ui.segmented(bar.controlsEl, {
+  label: 'Measure',
+  options: [{ value: 'mean', label: 'Mean' }, { value: 'max', label: 'Maximum' }],
+  value: selected,
+  onChange: (value) => { selected = value; draw(); },
+});
+// Leave room for the bar when sizing the chart:
+const chartHeight = height - (bar ? bar.el.offsetHeight : 0);
+```
+
+Here `draw` is your own redraw function.
+
+## Design tokens
+
+Read colours from `theme.tokens` and `theme.categorical`. Never hardcode hex values: both themes are designed.
+
+| Token | Dark | Light | Role |
+| --- | --- | --- | --- |
+| `bg` | `#08090c` | `#f6f6f8` | Background (painted by the host) |
+| `surface` | `#0f1015` | `#ffffff` | Cards and controls |
+| `subtle` | `#16171f` | `#ededf1` | Hover and selected fills |
+| `ink` | `#eef0f8` | `#0b0c12` | Primary text |
+| `muted` | `#a3a9bf` | `#4a5069` | Secondary text |
+| `rule` | `#22242e` | `#e2e3ea` | Gridlines |
+| `ruleStrong` | `#3a3f55` | `#c4c7d6` | Axes and control borders |
+| `accent` | `#c5f82a` | `#5f8500` | Series 1 (`categorical[0]`) |
+| `accent2` | `#7c62f0` | `#4f3cc9` | Series 2 (`categorical[1]`) |
+| `accent3` | `#eb4d74` | `#a81f44` | Series 3 (`categorical[2]`); diverging loss |
+| `cobalt` | `#3fc1e8` | `#1593c2` | Series 4 (`categorical[3]`); diverging gain |
+| `warm` | `#ff9e45` | `#b36b00` | Reserved for missing or below detection |
+
+`theme.tokens.font` is Schibsted Grotesk (labels, ticks, legends, controls: 13 px, or 11 px when compact). `theme.tokens.fontMono` is IBM Plex Mono (identifiers and counts). Titles are set by the host in Newsreader.
+
+- Use at most four categorical hues in a view. Beyond that, facet or group into `muted`.
+- Diverging scales run `accent3` → `surface` → `cobalt`.
+- Never use `warm` for a data series, and never connect lines through `null`.
+
+## Refinement guidelines
+
+Do this pass once a graph works:
+
+1. **Controls:** one terse interaction hint; a dropdown rather than a long button row or slider. Hide controls that do not apply.
+2. **Panels:** align heights, match axis and tick sizes, leave a generous gap, and centre short content vertically.
+3. **Marks:** prefer thin straight connectors where they stay clean.
+4. **Copy:** no figure-letter prefixes, no statistic repeated in both key and chart, and legend wording that is true in both themes ("stronger", not "darker").
+5. **Stability:** lock axis scales across toggles and filters; use transparent hit layers for hover.
+6. **Screenshots:** capture every interaction state and open dropdown, not only the first paint.
+
+The first paint should already show the message: no entrance animation and no click needed.

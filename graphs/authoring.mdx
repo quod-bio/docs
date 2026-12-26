@@ -1,0 +1,171 @@
+---
+title: "Authoring Custom Graphs"
+description: "The meta and render contract, bundled libraries, the sandbox and PNG export."
+---
+
+Each graph is one self-contained ES module, `graphs/<id>.js`, with a lowercase hyphenated id. It exports `meta` and a default `render` function.
+
+## A complete example
+
+This dot plot works with the table from `quod-bio init`. Save it as `graphs/dots.js`.
+
+```js graphs/dots.js
+export const meta = {
+  id: 'dots',
+  title: 'Every measurement by group',
+  subtitle: 'One dot per sample. Hover or tap a dot to read it.',
+  caption: 'Placeholder data: two groups of three samples each.',
+  source: 'Table 1 (example)',
+  kind: 'svg',
+  inputs: { tables: ['example'], files: [] },
+};
+
+export default async function render({ root, data, theme, width, height, compact, embed, Plot, kit, onExportReady }) {
+  const rows = data.tables.example.filter((d) => d.value !== null);
+  const lay = kit.layout({ width, height, compact });
+  const tip = embed ? null : kit.tooltip(root, theme);
+
+  const svg = Plot.plot({
+    ...kit.plotStyle(theme, lay),
+    x: { label: null, type: 'point', padding: 0.5 },
+    y: { label: null, zero: true, grid: true },
+    marks: [Plot.dot(rows, { x: 'group', y: 'value', fill: theme.tokens.accent, r: 6 })],
+  });
+  kit.axisTitles(svg, { x: 'Group', y: 'Value (arbitrary units)', width, height, lay, theme });
+  root.append(svg);
+
+  if (tip) {
+    svg.querySelectorAll('circle').forEach((dot, i) => {
+      const d = rows[i];
+      dot.addEventListener('pointermove', (event) => tip.show(event, [d.sample, String(d.value)]));
+      dot.addEventListener('pointerleave', () => tip.hide());
+    });
+  }
+
+  onExportReady({ kind: 'svg', element: svg });
+  return {
+    reset() { tip?.hide(); },
+    destroy() { tip?.destroy(); svg.remove(); },
+  };
+}
+```
+
+## Register the graph
+
+Add an entity to `@graph` and list `graphs/dots.js` in the root `hasPart`:
+
+```json
+{
+  "@id": "graphs/dots.js",
+  "@type": ["File", "SoftwareSourceCode"],
+  "name": "Every measurement by group",
+  "encodingFormat": "text/javascript",
+  "quod:subtitle": "One dot per sample. Hover or tap a dot to read it.",
+  "quod:caption": "Placeholder data: two groups of three samples each.",
+  "quod:sourceFigure": "Table 1 (example)",
+  "quod:kind": "svg",
+  "quod:inputs": { "tables": ["example"], "files": [] }
+}
+```
+
+`meta` must match the entity exactly:
+
+| `meta` | Entity |
+| --- | --- |
+| `id` | File name without `.js` |
+| `title` | `name` |
+| `subtitle` | `quod:subtitle` (at most 290 characters) |
+| `caption` | `quod:caption` (at most 290 characters) |
+| `source` | `quod:sourceFigure` |
+| `kind` | `quod:kind`: `svg` or `webgl` |
+| `inputs` | `quod:inputs` |
+
+`check` reads `meta` without running your code, so it must be a plain object of literal values: no variables, function calls or interpolated template strings.
+
+## The render contract
+
+`render` receives one object:
+
+<ParamField body="root" type="HTMLDivElement">
+  Empty, sized element with hidden overflow. Never grow it.
+</ParamField>
+<ParamField body="data" type="object">
+  `{ tables: { name: Row[] }, files: { key: string } }`. Only declared inputs, cast by schema; missing values are `null`.
+</ParamField>
+<ParamField body="theme" type="object">
+  `{ mode: 'dark'|'light', tokens, categorical: [c0, c1, c2, c3] }`. See [design tokens](/graphs/kit-ui#design-tokens).
+</ParamField>
+<ParamField body="width, height" type="number">
+  Container size in CSS pixels.
+</ParamField>
+<ParamField body="compact" type="boolean">
+  `width < 640`.
+</ParamField>
+<ParamField body="embed" type="boolean">
+  Static pass: no controls, no animation.
+</ParamField>
+<ParamField body="pixelRatio" type="number">
+  Use instead of `window.devicePixelRatio`.
+</ParamField>
+<ParamField body="Plot, d3, THREE, OrbitControls" type="object">
+  Bundled libraries: Observable Plot 0.6.16, d3 7.9.0, three 0.169.0 and its `OrbitControls`.
+</ParamField>
+<ParamField body="kit" type="object">
+  Shared helpers and controls. See [`kit`](/graphs/kit-ui).
+</ParamField>
+<ParamField body="onExportReady" type="function">
+  Call once after first paint with `{ kind: 'svg', element }` or `{ kind: 'webgl', canvas }`.
+</ParamField>
+
+Return `{ reset() {}, destroy() {} }`. `reset` restores the first view; `destroy` removes listeners and GPU resources.
+
+The page redraws a graph on resize and theme change, so keep no state outside `render`.
+
+## Multiple inputs
+
+Declare each table by name and each non-tabular file by its [`quod:fileKey`](/standard/schemas#non-tabular-files):
+
+```js
+export const meta = {
+  // …
+  inputs: { tables: ['d_statistics', 'tree_support'], files: ['tree_intact_loci', 'tree_all_loci'] },
+};
+
+export default async function render({ data }) {
+  const tests = data.tables.d_statistics;   // array of row objects
+  const newick = data.files.tree_intact_loci; // UTF-8 string
+}
+```
+
+## Security model
+
+Graph code is untrusted. It runs only in an iframe with exactly `sandbox="allow-scripts"` (never `allow-same-origin`) under this Content Security Policy:
+
+```
+default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline';
+img-src data: blob:; font-src data:; connect-src 'none'
+```
+
+<Warning>
+No `fetch`, remote URLs, CDN scripts or `import` statements. Use the injected libraries and `data`. Write data text only with `textContent` or `kit.svg`, never `innerHTML`.
+</Warning>
+
+WebRTC constructors are removed before your code runs, and an iframe that navigates away is removed from the page.
+
+## Sizes to test
+
+| Pass | `root` size | Notes |
+| --- | --- | --- |
+| Desktop | height `clamp(320px, calc(100svh - 400px), 640px)` | |
+| Compact | `width < 640`; test `351×640` in a `375×812` viewport | `compact: true` |
+| PNG export | `864×500` | `embed: true`, `compact: false`, `pixelRatio: 2.4` |
+
+Also test `1200×750` (viewport `1600×1200`), `1280×720` (viewport `1920×1080`), and heights of 320 and 640 px. The host paints the background and provides the fonts.
+
+## PNG export
+
+The host renders your graph offscreen, waits for `onExportReady`, then serialises the SVG with its fonts and computed styles, or reads the WebGL canvas. It adds the title, padding, the Quod mark and the DOI.
+
+- Everything in the default view must be inside the SVG or canvas. HTML overlays are lost.
+- Elements marked `data-export-ignore` are dropped; all `kit.ui` controls are marked.
+- For WebGL, create the renderer with `preserveDrawingBuffer: true` and draw labels inside the canvas, for example with `kit.labelCanvas`.

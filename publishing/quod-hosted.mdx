@@ -1,0 +1,73 @@
+---
+title: "Publishing to quod.bio"
+description: "Sign in, claim a handle and publish to quod.bio/p/<handle>/<slug>."
+---
+
+<Warning>
+**Not live yet.** Hosted publishing is being rolled out; until `https://quod.bio/auth` is available, `quod-bio login` cannot complete. Use [GitHub Pages](/publishing/github-pages) meanwhile.
+</Warning>
+
+<Steps>
+  <Step title="Sign in">
+    ```bash
+    npx quod-bio login
+    ```
+
+    Your browser opens `quod.bio/auth`. Continue with **GitHub**, or enter your email and then the 6-digit code sent to it. The page hands the session to the CLI on your machine.
+  </Step>
+  <Step title="Claim your handle">
+    The first time, confirm a handle. It is part of every address you publish and **cannot be changed**.
+
+    Handles are 1 to 39 lowercase letters, digits and hyphens, starting and ending with a letter or digit. Some names, such as `docs`, `auth` and `quod`, are reserved.
+  </Step>
+  <Step title="Check what will be sent">
+    ```bash
+    npx quod-bio publish --to quod --dry-run
+    ```
+  </Step>
+  <Step title="Publish">
+    ```bash
+    npx quod-bio publish --to quod
+    ```
+
+    Your Quod appears at `https://quod.bio/p/<handle>/<slug>`. Publishing the same slug again replaces it.
+  </Step>
+</Steps>
+
+<Note>
+**Publications are public.** v0.1 has no private or unlisted option.
+</Note>
+
+## Hosted limits
+
+These apply only to `quod.bio`, not to the [Quod Standard](/standard/overview) or self-hosting.
+
+| Limit | Value |
+| --- | --- |
+| Crate size | 50 MB (52,428,800 bytes), including generated JSON twins |
+| Files per crate | 200 |
+| Crates per account | 25 (you can still update them at the limit) |
+| Slug length | 100 characters |
+
+For larger data, keep compact tables in the crate and link originals in `quod:fullData`.
+
+## What gets uploaded
+
+The CLI builds the crate and uploads the data, not its own page. `quod.bio` accepts:
+
+| Path | Types |
+| --- | --- |
+| Root | `ro-crate-metadata.json`, `preprint.json`, `PROMPT.md`, `README.md`, `croissant.json`, `llms.txt` |
+| `data/` | `.csv`, `.json`, `.nw`, `.nwk`, `.tre`, `.cif` |
+| `graphs/` | `.js` |
+| `figures/` | `.png`, `.jpg`, `.jpeg`, `.webp` |
+
+A `data/` file of another type is rejected. The CLI warns about other paper files it does not upload.
+
+The server also requires a CC BY 4.0 or CC0 1.0 root licence, and a slug equal to `quod:slug`.
+
+## Sign out
+
+```bash
+npx quod-bio logout
+```

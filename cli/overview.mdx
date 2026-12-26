@@ -1,0 +1,194 @@
+---
+title: "CLI Reference"
+description: "Every quod-bio command and flag."
+---
+
+```bash
+npx quod-bio <command> [options]
+```
+
+| Command | Purpose |
+| --- | --- |
+| [`init`](#init) | Start a new Quod from a paper and its data |
+| [`check`](#check) | Validate a Quod against the spec |
+| [`build`](#build) | Build the static page |
+| [`dev`](#dev) | Preview the page locally |
+| [`mcp`](#mcp) | Start a local stdio MCP server for a Quod |
+| [`login`](#login) | Sign in to quod.bio |
+| [`logout`](#logout) | Sign out of quod.bio |
+| [`publish`](#publish) | Publish to GitHub Pages or quod.bio |
+
+`[dir]` is the Quod folder and defaults to the current directory. `-h`, `--help` works on the CLI and on every command; `-v`, `--version` prints the version. Unknown flags are errors.
+
+## init
+
+```bash
+quod-bio init [dir] [--slug <slug>] [--title <title>] [--doi <doi>] [--force]
+```
+
+<ParamField path="--slug" type="string">
+  Lowercase letters, digits and single hyphens. Defaults to the folder name, slugified, or `my-quod`.
+</ParamField>
+<ParamField path="--title" type="string" default="Untitled Quod">
+  Paper title.
+</ParamField>
+<ParamField path="--doi" type="string" default="10.5555/example">
+  Preprint DOI. A `https://doi.org/` or `doi:` prefix is removed.
+</ParamField>
+<ParamField path="--force" type="boolean">
+  Replace existing starter files.
+</ParamField>
+
+Creates `ro-crate-metadata.json`, `preprint.json`, `PROMPT.md`, `README.md`, `data/example.csv`, `data/example.schema.json`, `graphs/overview.js`, `.gitattributes` and `.gitignore`.
+
+Without `--force`, `init` stops if it would overwrite a crate file. An existing `README.md`, `.gitattributes` or `.gitignore` is always left in place, except that `--force` replaces `README.md`.
+
+## check
+
+```bash
+quod-bio check [dir] [--json]
+```
+
+<ParamField path="--json" type="boolean">
+  Print the report as JSON.
+</ParamField>
+
+Exits `0` when the crate is valid and `1` when it is not. It applies the [conformance rules](/standard/overview#conformance).
+
+```json
+{
+  "ok": true,
+  "errors": [],
+  "summary": { "tables": 1, "rows": 6, "files": 0, "graphs": 1 }
+}
+```
+
+<ResponseField name="ok" type="boolean">
+  Whether the crate passed.
+</ResponseField>
+<ResponseField name="errors" type="object[]">
+  Each has `file` and `message`, and `row` and `column` for cell problems. Rows count from the header, which is row 1.
+</ResponseField>
+<ResponseField name="summary" type="object">
+  Counts of `tables`, `rows`, other `files` and `graphs`.
+</ResponseField>
+
+## build
+
+```bash
+quod-bio build [dir] [--out <dir>] [--base <path>] [--skip-check]
+```
+
+<ParamField path="--out" type="string" default="<dir>/dist">
+  Output folder. It cannot be the crate folder itself or sit inside `data/` or `graphs/`.
+</ParamField>
+<ParamField path="--base" type="string" default="/">
+  Where the site will be served: `/`, `/<repo>/` or a full URL.
+</ParamField>
+<ParamField path="--skip-check" type="boolean">
+  Build without validating first.
+</ParamField>
+
+Writes `index.html`, `assets/`, the crate files, JSON twins of each table, `croissant.json` and `llms.txt`. See [build outputs](/standard/overview#build-outputs). A rebuild removes only files an earlier build recorded in `.quod-build.json`.
+
+## dev
+
+```bash
+quod-bio dev [dir] [--port <n>]
+```
+
+<ParamField path="--port" type="number" default="4173">
+  Port on `127.0.0.1`. Use `0` for any free port.
+</ParamField>
+
+Serves the built page and rebuilds when the crate changes. It does not reload the browser: refresh it yourself. A failed rebuild keeps serving the last good build. Stop with `Ctrl+C`.
+
+## mcp
+
+```bash
+quod-bio mcp [dir]
+```
+
+Starts a read-only MCP server over stdio. There are no flags. See [Local MCP server](/cli/mcp).
+
+## login
+
+```bash
+quod-bio login [--auth-url <url>] [--no-browser] [--timeout <seconds>]
+```
+
+<ParamField path="--auth-url" type="string" default="https://quod.bio/auth">
+  Sign-in page. Also set by `QUOD_AUTH_URL`. Must be `https`, or `http` on localhost.
+</ParamField>
+<ParamField path="--no-browser" type="boolean">
+  Print the URL without opening a browser.
+</ParamField>
+<ParamField path="--timeout" type="number" default="300">
+  Seconds to wait for sign-in, at most 86400.
+</ParamField>
+
+Credentials are saved to `~/.quod/credentials.json`, readable only by you where the file system supports it. Set `QUOD_CONFIG_DIR` to use another folder.
+
+## logout
+
+```bash
+quod-bio logout
+```
+
+Deletes the local credentials file.
+
+## publish
+
+```bash
+quod-bio publish [dir] --to <github-pages|quod> [options]
+```
+
+<ParamField path="--to" type="string" required>
+  `github-pages` or `quod`.
+</ParamField>
+<ParamField path="--dry-run" type="boolean">
+  Show what would happen; push or upload nothing.
+</ParamField>
+<ParamField path="--skip-check" type="boolean">
+  Publish without validating first.
+</ParamField>
+
+<Tabs>
+  <Tab title="github-pages">
+    <ParamField path="--branch" type="string" default="gh-pages">
+      Branch to publish to. Not allowed with `--workflow`.
+    </ParamField>
+    <ParamField path="--remote" type="string" default="origin">
+      Git remote.
+    </ParamField>
+    <ParamField path="--base" type="string">
+      Base path. Detected from the GitHub remote; required when the remote is not on github.com (except with `--workflow`).
+    </ParamField>
+    <ParamField path="--workflow" type="boolean">
+      Write a GitHub Actions workflow instead of pushing.
+    </ParamField>
+    <ParamField path="--force" type="boolean">
+      Replace a branch that `quod-bio` did not publish, or an existing workflow file.
+    </ParamField>
+  </Tab>
+  <Tab title="quod">
+    <ParamField path="--slug" type="string">
+      Publication slug. Defaults to `quod:slug`. `quod.bio` requires the two to match.
+    </ParamField>
+    <ParamField path="--url" type="string">
+      Publish endpoint. Also set by `QUOD_PUBLISH_URL`. Defaults to the one received at sign-in.
+    </ParamField>
+  </Tab>
+</Tabs>
+
+Guides: [GitHub Pages](/publishing/github-pages), [quod.bio](/publishing/quod-hosted).
+
+## Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `QUOD_AUTH_URL` | Sign-in page for `login` |
+| `QUOD_CONFIG_DIR` | Folder holding `credentials.json` |
+| `QUOD_PUBLISH_URL` | Publish endpoint for `publish --to quod` |
+| `QUOD_SUPABASE_URL` | For a self-hosted backend: base URL of the publish and token endpoints |
+| `QUOD_SUPABASE_ANON_KEY` | For a self-hosted backend: public key used to refresh the session |

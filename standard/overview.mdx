@@ -1,0 +1,105 @@
+---
+title: "RO-Crate Profile & Package Layout"
+description: "Quod Standard v0.1: one paper and its data as a folder."
+---
+
+A Quod is a **Quod Profile of [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** with [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units. The profile URI is `https://quod.bio/spec/v0.1`. The specification is licensed CC BY 4.0.
+
+## Package layout
+
+```
+ro-crate-metadata.json     # the descriptor
+preprint.json              # the authors' text
+README.md                  # human summary
+PROMPT.md                  # starter prompt for an AI assistant
+data/<name>.csv            # canonical tables: UTF-8, LF, one observation per row
+data/<name>.schema.json    # Frictionless Table Schema for that CSV
+data/<name>.json           # optional pre-cast JSON twin of the CSV
+data/<file>.<ext>          # optional non-tabular file (.nw, .nwk, .tre, .cif, .json)
+graphs/<id>.js             # one self-contained ES module per graph
+```
+
+- **CSV is canonical.** A JSON twin is an array of row objects cast by the schema, with missing values as `null`. `build` generates twins and checks any you commit.
+- **No size limit.** The standard imposes no dataset size limit. You may keep large originals outside the package and link them in `quod:fullData`. A host such as `quod.bio` may set [its own limits](/publishing/quod-hosted#hosted-limits).
+
+## ro-crate-metadata.json
+
+```json
+"@context": ["https://w3id.org/ro/crate/1.1/context", { "quod": "https://quod.bio/ns/v0.1#" }]
+```
+
+`@graph` holds flat entities with unique `@id`s. Only `quod:fullData`, `quod:sources` and `quod:inputs` stay inline.
+
+### Descriptor
+
+```json
+{
+  "@id": "ro-crate-metadata.json",
+  "@type": "CreativeWork",
+  "about": { "@id": "./" },
+  "conformsTo": [
+    { "@id": "https://w3id.org/ro/crate/1.1" },
+    { "@id": "https://quod.bio/spec/v0.1" }
+  ]
+}
+```
+
+### Root dataset
+
+`@id: "./"`, `@type: "Dataset"`. All properties are required except `quod:fullData`.
+
+| Property | Value |
+| --- | --- |
+| `name` | Latest preprint title, verbatim |
+| `description` | Plain text, normally the abstract |
+| `datePublished` | `YYYY-MM-DD` of the latest preprint version |
+| `license` | CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`) or CC0 1.0 (`https://creativecommons.org/publicdomain/zero/1.0/`), as `{"@id": …}` |
+| `author` | `Person` references in paper order |
+| `publisher` | Reference to an `Organization` |
+| `isBasedOn` | The preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; datasets pinned to a commit SHA or record version |
+| `quod:slug` | `^[a-z0-9]+(-[a-z0-9]+)*$` |
+| `quod:headlineFinding` | One verified sentence, at most 260 characters |
+| `quod:attribution` | Footer citation |
+| `quod:curationNotes` | Array of strings: the audit trail |
+| `quod:fullData` | Optional: `[{ name, contentSize, sha256, url, license }]`, with `contentSize` in bytes |
+| `hasPart` | `preprint.json`, `PROMPT.md`, every `data/` file and every graph, graphs in display order |
+
+Do not add other `quod:` properties; the JSON Schema rejects them.
+
+For the file, table and graph entities, see [Data tables](/standard/schemas) and [Authoring graphs](/graphs/authoring#register-the-graph).
+
+## Conformance
+
+A crate conforms when it passes the JSON Schemas and these checks:
+
+- every `@id` is unique;
+- every `hasPart` and `conformsTo` reference resolves to an entity and a file;
+- every file in `data/` and `graphs/` is listed in `hasPart`;
+- table names match file names;
+- graph inputs name declared tables and file keys;
+- each module's `meta` matches its entity;
+- CSVs validate against their schemas, and JSON twins and hashes match.
+
+Run all of them with [`quod-bio check`](/cli/overview#check). Symbolic links in a crate are rejected.
+
+## Build outputs
+
+`quod-bio build` is deterministic: the same input gives the same bytes, with no timestamps.
+
+| Output | Content |
+| --- | --- |
+| `<head>` JSON-LD | The RO-Crate and a [Croissant 1.0](http://mlcommons.org/croissant/1.0) dataset |
+| `croissant.json` | The same Croissant description as a file |
+| `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
+| `llms.txt` | Title, headline finding, licence, attribution, authors, links, and tables with columns and units |
+| `sha256` | Lowercase hex of each `data/` file, written into the built crate |
+
+### Croissant mapping
+
+| Croissant | From |
+| --- | --- |
+| `sc:Dataset` `name`, `description`, `license`, `creator`, `datePublished` | Root dataset (`creator` from `author`) |
+| `cr:FileObject` (`contentUrl`, `encodingFormat`, `sha256`) | Each `data/` entity |
+| `cr:RecordSet` per table, `key` | `quod:tableName`, `primaryKey` |
+| `cr:Field` (`name`, `description`, column `source`) | Each schema field |
+| `sc:Text`, `sc:Integer`, `sc:Float`, `sc:Boolean` | `string`, `integer`, `number`, `boolean` |

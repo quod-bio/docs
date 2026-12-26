@@ -1,0 +1,59 @@
+---
+title: "Self-Hosting (GitHub Pages & Static)"
+description: "Publish a Quod to GitHub Pages with one command, a workflow, or any static host."
+---
+
+A built Quod is static files. Self-hosting needs no account with Quod and has no size limit of Quod's own; your host's limits apply.
+
+## Push to GitHub Pages
+
+Run from a Quod folder inside a git repository:
+
+```bash
+npx quod-bio publish --to github-pages --dry-run   # show the target, live URL and files
+npx quod-bio publish --to github-pages
+```
+
+<Steps>
+  <Step title="Publish">
+    The command builds the site and pushes one commit to `gh-pages` on `origin`. Your working tree, index and checked-out branch are not touched.
+  </Step>
+  <Step title="Turn on Pages">
+    In **Settings → Pages**, set the source to the `gh-pages` branch, folder `/ (root)`.
+  </Step>
+</Steps>
+
+- Choose another target with `--branch` and `--remote`.
+- A branch that `quod-bio` did not publish is only replaced with `--force`. Its history is kept.
+- The base path is detected from the remote: `/<repo>/`, or `/` for a `<owner>.github.io` repository.
+
+## Use a GitHub Actions workflow
+
+```bash
+npx quod-bio publish --to github-pages --workflow
+```
+
+This writes `.github/workflows/quod-pages.yml`, which builds and deploys on every push to `main` or `master`. Commit it, then set **Settings → Pages → Source** to **GitHub Actions**. Add `--dry-run` to print the file without writing it, or `--force` to overwrite it.
+
+The workflow runs `npx quod-bio build`, so it works only once `quod-bio` is available on npm.
+
+## Custom domains
+
+Serve from the root with `--base /`:
+
+```bash
+npx quod-bio publish --to github-pages --workflow --base /
+```
+
+<Warning>
+Publishing to a branch replaces its files with the built site. A `CNAME` file that GitHub added to `gh-pages` for your domain is removed on the next publish. With a custom domain, use the workflow, or restore the domain in **Settings → Pages** after publishing.
+</Warning>
+
+## Any static host
+
+```bash
+npx quod-bio build --base /            # served at a domain root
+npx quod-bio build --base /papers/x/   # served under a path
+```
+
+Upload `dist/` to your host. Links in the page are relative. A full URL as `--base` also sets the page's canonical link. Remotes outside github.com need `--base` for `publish --to github-pages`.
