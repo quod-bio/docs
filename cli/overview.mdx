@@ -169,7 +169,7 @@ All problems found are reported together, with two exceptions: a table stops lis
 | `preprint.json` is listed but `isBasedOn` is missing | `entity "./": must have required property 'isBasedOn'` |
 | Invalid JSON | `invalid JSON: …` |
 | Symbolic link, or a subfolder inside `data/` or `graphs/` | `must be a regular file, not a link or folder` |
-| Descriptor breaks the [JSON Schema](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-crate.schema.json) (missing property, unknown `quod:` property, bad licence, slug or id pattern) | `entity "./": must have required property 'quod:slug'` |
+| Descriptor breaks the [JSON Schema](https://quod.bio/spec/v0.1/schema/quod-crate.schema.json) (missing property, unknown `quod:` property, bad licence, slug or id pattern) | `entity "./": must have required property 'quod:slug'` |
 | `preprint.json` breaks its schema | `/license: must be equal to one of the allowed values ["cc_by","cc0"]` |
 | Two entities share an `@id` | `duplicate @id "…"` |
 | `author`, `publisher`, `isBasedOn`, `hasPart` or `conformsTo` points to nothing | `./ hasPart refers to "…", which has no entity` |

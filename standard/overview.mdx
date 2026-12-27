@@ -3,7 +3,7 @@ title: "RO-Crate Profile & Package Layout"
 description: "Quod Standard v0.1: one paper, or one dataset, as a folder."
 ---
 
-A Quod is a **Quod Profile of [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** with [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units. The profile URI is `https://quod.bio/spec/v0.1` and the `quod:` namespace is `https://quod.bio/ns/v0.1#`. These are identifiers written into each crate; `quod.bio` does not serve documents at these addresses yet. The specification is licensed CC BY 4.0.
+A Quod is a **Quod Profile of [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** with [Frictionless Table Schemas](https://datapackage.org/standard/table-schema/) for column types and units. The profile URI is `https://quod.bio/spec/v0.1` and the `quod:` namespace is `https://quod.bio/ns/v0.1#`. These are identifiers written into each crate, and both resolve: see the [profile page](https://quod.bio/spec/v0.1) and the [`quod:` vocabulary](https://quod.bio/ns/v0.1). The specification is licensed CC BY 4.0.
 
 ## Package layout
 
@@ -86,7 +86,7 @@ A crate conforms when it passes the JSON Schemas and these checks:
 
 Run all of them with [`quod-bio check`](/cli/overview#check). It requires neither `README.md` nor `PROMPT.md`. Symbolic links in a crate are rejected.
 
-The JSON Schemas are [`quod-crate.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-crate.schema.json), [`quod-preprint.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-preprint.schema.json) and [`quod-table.schema.json`](https://github.com/quod-bio/quod/blob/main/spec/schema/quod-table.schema.json). These links need access to the source repository.
+The JSON Schemas are [`quod-crate.schema.json`](https://quod.bio/spec/v0.1/schema/quod-crate.schema.json), [`quod-preprint.schema.json`](https://quod.bio/spec/v0.1/schema/quod-preprint.schema.json) and [`quod-table.schema.json`](https://quod.bio/spec/v0.1/schema/quod-table.schema.json).
 
 ## Build outputs
 
