@@ -114,7 +114,7 @@ A tool that fails returns a normal result with `isError: true` and a plain-text 
 | `columns must be a non-empty array of column names` | `columns` is `[]` or not an array |
 | `filter needs exactly one of equals or contains` | Both or neither were given |
 | `unknown section "…"; sections: …` | Bad `id` for `quod_read_preprint` |
-| `this crate has no preprint.json` | `quod_read_preprint` on a Quod without a paper |
+| `this crate has no preprint.json` | `quod_read_preprint` on a Quod with neither `preprint.json` nor `manuscript.md` |
 | `preprint.json is not a readable JSON file` | `quod_read_preprint` when the file is not valid JSON or not a regular file |
 | `ro-crate-metadata.json: …` | The descriptor is missing or not valid JSON |
 | `data/<name>.schema.json: …` | The table schema is malformed |
@@ -395,7 +395,9 @@ A crate that fails validation is **not** a tool error: the result has `ok: false
 ```
 </CodeGroup>
 
-On a Quod without `preprint.json` this tool returns the error `this crate has no preprint.json`.
+With [`manuscript.md`](/standard/schemas#manuscript-format), the same tool reads the manuscript. Without `id` it returns `format` (`text/markdown`), the crate's title, authors, date, licence and any DOI, the abstract (or `description`) and the heading list. A manuscript with no headings comes whole, as `markdown`. With `id` (such as `s-results` or `results`) it returns that section's `markdown`, including subsections. `quod_inspect_crate` then also reports `"manuscript": "manuscript.md"`.
+
+With neither file, the tool returns the error `this crate has no preprint.json`.
 
 The section list is flattened: subsections follow their parent, and a section without `level` is listed as `1`. A section returned by `id` is the object from `preprint.json`, including any `subsections`. Figures, supplementary items and references are not exposed by this tool.
 
