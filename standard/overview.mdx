@@ -9,7 +9,8 @@ A Quod is a **Quod Profile of [RO-Crate 1.1](https://w3id.org/ro/crate/1.1)** wi
 
 ```
 ro-crate-metadata.json     # the descriptor
-preprint.json              # optional: the authors' text
+manuscript.md              # optional: the authors' text in Markdown, or
+preprint.json              # optional: the authors' text imported from a preprint
 README.md                  # optional human summary
 PROMPT.md                  # optional starter prompt for an AI assistant
 data/<name>.csv            # canonical tables: UTF-8, LF, one observation per row
@@ -17,14 +18,17 @@ data/<name>.schema.json    # Frictionless Table Schema for that CSV
 data/<name>.json           # optional pre-cast JSON twin of the CSV
 data/<file>.<ext>          # optional non-tabular file (.nw, .nwk, .tre, .cif, .json)
 graphs/<id>.js             # optional: one self-contained ES module per graph
+figures/, assets/          # optional: static raster images the manuscript or preprint shows
 ```
 
-Only `ro-crate-metadata.json` and **at least one content part** are required. A content part is `preprint.json`, a file in `data/` or a graph in `graphs/`. A paper with data and figures, a paper's text alone, a figure with its data and a bare dataset are all Quods.
+Only `ro-crate-metadata.json` and **at least one content part** are required. A content part is `manuscript.md`, `preprint.json`, a file in `data/` or a graph in `graphs/`. A crate may carry [`manuscript.md`](/standard/schemas#manuscript-format) or [`preprint.json`](/standard/schemas#preprint-format), never both. A paper with data and figures, a paper's text alone, a figure with its data and a bare dataset are all Quods.
 
 - **CSV is canonical.** A JSON twin is an array of row objects cast by the schema, with missing values as `null`. `build` generates twins and checks any you commit.
 - **No size limit.** The standard imposes no dataset size limit. You may keep large originals outside the package and link them in `quod:fullData`. See [data scale](#data-scale-and-large-datasets) for what that means in practice.
 
 ## ro-crate-metadata.json
+
+This file is the only source of the paper's metadata: title, authors, DOI, licence, date and headline finding. `manuscript.md` carries prose only.
 
 ```json
 "@context": ["https://w3id.org/ro/crate/1.1/context", { "quod": "https://quod.bio/ns/v0.1#" }]
@@ -48,27 +52,28 @@ Only `ro-crate-metadata.json` and **at least one content part** are required. A 
 
 ### Root dataset
 
-`@id: "./"`, `@type: "Dataset"`. All properties are required except `quod:fullData`, and `isBasedOn` without a preprint.
+`@id: "./"`, `@type: "Dataset"`. All properties are required except `identifier` and `quod:fullData`, and `isBasedOn` without a `preprint.json`.
 
 | Property | Value |
 | --- | --- |
-| `name` | Latest preprint title, verbatim; without a preprint, the dataset's title |
+| `name` | The paper's title, verbatim (of the latest preprint version); without a paper, the dataset's title |
 | `description` | Plain text, normally the abstract or a description of the dataset |
 | `datePublished` | `YYYY-MM-DD` of the latest preprint version, or of the dataset |
 | `license` | CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`) or CC0 1.0 (`https://creativecommons.org/publicdomain/zero/1.0/`), as `{"@id": …}` |
 | `author` | `Person` references in paper order |
 | `publisher` | Reference to an `Organization` |
 | `isBasedOn` | The preprint (`ScholarlyArticle`) and every source `Dataset`, each with a licence; datasets pinned to a commit SHA or record version. Required and non-empty when `hasPart` lists `preprint.json`; otherwise optional and may be empty |
+| `identifier` | Optional: the DOI of this work, as `https://doi.org/10.…`. With `preprint.json`, its `doi` is used instead |
 | `quod:slug` | `^[a-z0-9]+(-[a-z0-9]+)*$` |
 | `quod:headlineFinding` | One verified sentence, at most 260 characters |
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
 | `quod:fullData` | Optional: `[{ name, contentSize, sha256, url, license }]`, with `contentSize` in bytes |
-| `hasPart` | `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these. List `PROMPT.md` if present (recommended) |
+| `hasPart` | `manuscript.md` or `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these. List `PROMPT.md` if present (recommended) |
 
 Do not add other `quod:` properties; the JSON Schema rejects them.
 
-For the file, table and graph entities, see [Data tables](/standard/schemas) and [Authoring graphs](/graphs/authoring#register-the-graph).
+For the manuscript, file, table and graph entities, see [Data tables](/standard/schemas) and [Authoring graphs](/graphs/authoring#register-the-graph).
 
 ## Conformance
 
@@ -76,6 +81,7 @@ A crate conforms when it passes the JSON Schemas and these checks:
 
 - `ro-crate-metadata.json` exists and there is at least one content part;
 - a `preprint.json`, when present, matches its [format](/standard/schemas#preprint-format) and is listed in `hasPart`;
+- a `manuscript.md`, when present, is listed in `hasPart`, is not accompanied by `preprint.json`, has valid math, and shows only declared graphs and existing raster images;
 - every `@id` is unique;
 - every `hasPart` and `conformsTo` reference resolves to an entity and a file;
 - every file in `data/` and `graphs/` is listed in `hasPart`;
@@ -99,16 +105,18 @@ The JSON Schemas are [`quod-crate.schema.json`](https://quod.bio/spec/v0.1/schem
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
 | `<link rel="alternate" type="text/markdown" href="llms.txt">` | Lets agents find `llms.txt` from the page |
 | `#quod-static` block in `index.html` | [Static summary](#reading-the-page-without-javascript) for readers without JavaScript |
-| `llms.txt` | Title, headline finding, licence, attribution, authors, links (including `preprint.json` if present), and tables with columns and units |
+| `llms.txt` | Title, headline finding, licence, attribution, authors, links (including `manuscript.md` or `preprint.json` if present), a manuscript's abstract and outline, and tables with columns and units |
 | `sha256` | Lowercase hex of each `data/` file, written into the built crate |
+
+A `manuscript.md` is compiled to static HTML at build time, with [math](/standard/schemas#math) already typeset by KaTeX, so no Markdown or math code runs in the page. The contents tree beside the paper is built from its headings and figures.
 
 ### Reading the page without JavaScript
 
 The built HTML is readable by `curl`, crawlers and AI agents. A static `<div id="quod-static">` block lists each table's name and columns with units, links to its CSV and schema, and links to `ro-crate-metadata.json`, `croissant.json` and `llms.txt`. With a preprint it also states the headline finding, and repeats the `preprint.json` abstract when the paper has its own "Abstract" section. In a browser with JavaScript the block is hidden and removed.
 
-### Pages without graphs or a preprint
+### Pages without graphs or a paper
 
-The page shows only the views the crate has content for. **Data** is always there, **Preprint** needs `preprint.json` and **Visualise** needs at least one graph.
+The page shows only the views the crate has content for. **Data** is always there, the paper view needs `manuscript.md` or `preprint.json`, and **Visualise** needs at least one graph. Graphs that a manuscript places in its text appear there.
 
 **Without graphs**, `build` writes a default view of each table into the HTML, with no code from you and readable with JavaScript off:
 
@@ -118,7 +126,7 @@ The page shows only the views the crate has content for. **Data** is always ther
 
 With JavaScript, readers can also filter and sort that preview. Both act on the rows shown, not the whole table.
 
-**Without `preprint.json`**, an **Overview** header takes the place of the paper (labelled **Dataset** when there are no graphs either). It shows the root `name`, authors, headline finding, description, date and licence, plus any curation notes and `quod:fullData` files.
+**Without `manuscript.md` or `preprint.json`**, an **Overview** header takes the place of the paper (labelled **Dataset** when there are no graphs either). It shows the root `name`, authors, headline finding, description, date and licence, plus any curation notes and `quod:fullData` files.
 
 ### Croissant mapping
 
@@ -148,7 +156,7 @@ In v0.1, **tables are CSV only**. `data/` may also hold non-tabular `.nw`, `.nwk
 | `quod-bio build` | Copies `data/` and writes a JSON twin of each table, then reads each twin back whole to count its rows | **A twin of about 512 MB**, Node's largest string. The twin is usually larger than the CSV. |
 | The page in a browser | Loads each graph's declared tables and files into memory as text, then parses the tables for every draw | **The reader's device.** This is the practical limit. |
 | `quod-bio mcp` | Re-reads `data/` on every call | [Latency and memory](/cli/mcp#large-data-folders) |
-| Hosted `quod.bio` | Accepts an upload | [50 MB, 200 files, 25 crates per account](/publishing/quod-hosted#hosted-limits) |
+| Hosted `quod.bio` | Stores each version's files | [5 GiB per file, 1000 files per version and your storage quota](/publishing/quod-hosted#hosted-limits). Publishing runs `build` first, so its twin ceiling applies too. |
 
 A table can therefore pass `check` and still fail to `build`, with `Cannot create a string longer than 0x1fffffe8 characters`. In one test, a 261 MB CSV of 12 million rows passed `check` in 16 seconds; its 645 MB twin then stopped `build`.
 
@@ -164,7 +172,7 @@ For sequencing reads, large matrices, Parquet, HDF5 or tarballs:
 
 ### Hosted and self-hosted
 
-The 50 MB, 200-file and 25-crate caps belong to `quod.bio` only. [Self-hosting](/publishing/github-pages) has no upload limit of Quod's own, though your host has its limits (GitHub Pages included) and the `build` and browser ceilings above still apply.
+The file-size, file-count and storage caps belong to `quod.bio` only. [Self-hosting](/publishing/github-pages) has no upload limit of Quod's own, though your host has its limits (GitHub Pages included) and the `build` and browser ceilings above still apply.
 
 ## Versioning, compatibility and CI
 

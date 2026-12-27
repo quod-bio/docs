@@ -1,6 +1,6 @@
 ---
 title: "Authoring Custom Graphs"
-description: "The meta and render contract, bundled libraries, the sandbox and PNG export."
+description: "The meta and render contract, bundled libraries, the sandbox and PNG and SVG export."
 ---
 
 Each graph is one self-contained ES module, `graphs/<id>.js`, with a lowercase hyphenated id. It exports `meta` and a default `render` function.
@@ -82,6 +82,16 @@ Add an entity to `@graph` and list `graphs/dots.js` in the root `hasPart`:
 
 `check` reads `meta` without running your code, so it must be a plain object of literal values: no variables, function calls or interpolated template strings.
 
+## Place it in the manuscript
+
+If the paper is in [`manuscript.md`](/standard/schemas#manuscript-format), put the graph in the text with an image in a paragraph of its own. The alt text is the figure caption:
+
+```markdown
+![Every measurement by group.](graphs/dots.js)
+```
+
+A graph can be placed once. Graphs not placed in the text are listed after it.
+
 ## The render contract
 
 `render` receives one object:
@@ -148,7 +158,7 @@ Graph code is untrusted. Several independent layers contain it:
 | Page CSP | Every built page sets `frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'`, so a graph cannot navigate its own iframe to another site. Hosted `quod.bio` applies a stricter page policy that also has `frame-src 'none'`. |
 | WebRTC removal | CSP does not cover WebRTC, so its constructors are removed before your code loads |
 | Navigation teardown | If the iframe loads a second time, the page removes it and shows `This graph tried to leave its sandbox and was stopped.` |
-| Narrow message channel | The page reads only a render status, a hover flag, an error string (cut to 300 characters) and PNG bytes |
+| Narrow message channel | The page reads only a render status, a hover flag, an error string (cut to 300 characters) and export bytes (PNG, or SVG that is [rebuilt](#svg-export) before saving) |
 
 The frame's policy:
 
@@ -183,9 +193,9 @@ Each graph has its own iframe with its own copy of the libraries, started as it 
 
 ## When a graph fails
 
-A failure stays inside its own iframe. Other figures, the preprint and the data view keep working.
+A failure stays inside its own iframe. Other figures, the paper and the data view keep working.
 
-When the runtime catches an error, the figure area is blanked, **Reset view** and **Download PNG** are disabled, and this line appears under it:
+When the runtime catches an error, the figure area is blanked, **Reset view** and the download buttons are disabled, and this line appears under it:
 
 ```text
 This graph could not be drawn: <error message>
@@ -239,3 +249,15 @@ The host renders your graph offscreen, waits for `onExportReady`, then serialise
 - Everything in the default view must be inside the SVG or canvas. HTML overlays are lost.
 - Elements marked `data-export-ignore` are dropped; all `kit.ui` controls are marked.
 - For WebGL, create the renderer with `preserveDrawingBuffer: true` and draw labels inside the canvas, for example with `kit.labelCanvas`.
+
+## SVG export
+
+Graphs with `kind: 'svg'` also get **Download SVG**. It runs the same offscreen pass and saves the SVG without the title, mark or DOI, so there is nothing extra to write in your graph.
+
+Graph output is untrusted, so the page rebuilds the file from an allow list before saving it:
+
+- only drawing elements are kept, with no script, event handler or `foreignObject`;
+- addresses that leave the file are removed, and `<use>` may only point inside it;
+- embedded data is limited to raster images and fonts.
+
+Anything your figure needs must therefore be drawn with SVG elements. HTML inside `foreignObject` and nested SVG `data:` images are dropped from the download.

@@ -62,9 +62,9 @@ You need [Node.js](https://nodejs.org) 20 or later. Publishing to GitHub Pages a
   </Step>
 
   <Step title="Add your paper and data">
-    - Put the authors' text in `preprint.json`, if there is a paper ([format](/standard/schemas#preprint-format)).
+    - Put the authors' text in [`manuscript.md`](/standard/schemas#manuscript-format) or [`preprint.json`](/standard/schemas#preprint-format), if there is a paper. Use one, not both, and list it in the root `hasPart`. The starter writes `preprint.json`, so remove it and its entity if you switch to Markdown.
     - Add your tables, or replace the starter's `data/example.csv` and check inferred column descriptions and units ([table schemas](/standard/schemas)).
-    - Add graphs if you want them, or replace the starter graph ([authoring](/graphs/authoring)). Without graphs the page shows [default data views](/standard/overview#pages-without-graphs-or-a-preprint).
+    - Add graphs if you want them, or replace the starter graph ([authoring](/graphs/authoring)). Without graphs the page shows [default data views](/standard/overview#pages-without-graphs-or-a-paper).
     - Update `ro-crate-metadata.json`: authors, licence, headline finding, sources.
     - Edit `PROMPT.md` and `README.md`.
   </Step>
@@ -95,7 +95,7 @@ You need [Node.js](https://nodejs.org) 20 or later. Publishing to GitHub Pages a
         npx quod-bio publish --to quod
         ```
 
-        See [Publishing to quod.bio](/publishing/quod-hosted).
+        Your Quod appears at `https://quod.bio/<handle>/<slug>`, public unless you pass `--visibility unlisted` or `private`. See [Publishing to quod.bio](/publishing/quod-hosted).
       </Tab>
     </Tabs>
   </Step>

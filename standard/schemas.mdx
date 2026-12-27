@@ -1,6 +1,6 @@
 ---
-title: "Data Tables & Preprint Schema"
-description: "Table schemas, non-tabular files and the preprint.json format."
+title: "Data Tables & Paper Formats"
+description: "Table schemas, non-tabular files, manuscript.md and preprint.json."
 ---
 
 ## Tables
@@ -171,6 +171,73 @@ The root's other properties are left out here. This item is from the [Culex exam
 | `license` | Non-empty licence name or URI |
 
 The built page lists these files with their size, licence and link. Nothing downloads them: `check`, `build` and `mcp` do not fetch the URL or verify the size or hash.
+
+## Manuscript format
+
+`manuscript.md` holds the body of a paper as UTF-8 [GitHub Flavored Markdown](https://github.github.com/gfm/), with footnotes (`[^1]`) and LaTeX math. Use it or [`preprint.json`](#preprint-format), never both. Put it in the crate root and list it in the root `hasPart`, with its own entity:
+
+```json
+{
+  "@id": "manuscript.md",
+  "@type": ["File", "ScholarlyArticle"],
+  "name": "Manuscript",
+  "encodingFormat": "text/markdown",
+  "license": { "@id": "https://creativecommons.org/licenses/by/4.0/" }
+}
+```
+
+`@type` is `File` with `MediaObject` or `ScholarlyArticle`. A single-type `ScholarlyArticle` needs a `license`, like any other.
+
+```markdown manuscript.md
+## Abstract
+
+We measured expression after heat shock.
+
+## Results
+
+Expression rose as $x_t = x_0 e^{kt}$ predicts.[^fit]
+
+![Expression after heat shock.](graphs/fig1.js)
+
+### Recovery
+
+$$
+x_t \to x_0
+$$
+
+![The sampling workflow.](assets/workflow.png)
+
+[^fit]: Fitted over the first hour.
+```
+
+### Metadata
+
+`ro-crate-metadata.json` is the only source of the title, authors, DOI, licence, date and headline finding. A YAML frontmatter block in the manuscript is ignored, and so is a leading `#` heading that repeats the title. A section headed "Abstract" is read as the abstract; without one, the root `description` stands in.
+
+### Headings and contents tree
+
+Headings `#` to `####` form a nested, collapsible contents tree. The highest level you use is the top of the tree. Each heading has the anchor `s-<slug>`: its letters and digits in lower case, without accents, joined by `-`, with `-2`, `-3` for repeats. A link to `#<slug>` reaches it too.
+
+### Math
+
+Inline math is `$…$` and display math is `$$…$$`, typeset with [KaTeX](https://katex.org) at build time. Inline math opens before a non-space and closes after one, never before a digit, so "$5 and $10" stays text. `\$` is always a dollar sign. Invalid LaTeX fails `check`.
+
+### Figures
+
+An image in a paragraph of its own is a figure, numbered in order, with the alt text as its caption.
+
+- `![Caption](graphs/<id>.js)` shows that graph live, in its [sandboxed iframe](/graphs/authoring#security-model). The crate must declare the graph, and it may be placed only once. Graphs you do not place are listed after the text.
+- Any other image must be a `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` file directly in `figures/` or `assets/`. Names starting `assets/quod-` belong to the viewer.
+
+<Warning>
+Static SVG images are not accepted: an SVG opened on its own could run script on the site. Images from other sites are not allowed either.
+</Warning>
+
+### HTML and links
+
+Raw HTML is shown as text and comments are dropped. Links may be web or mail addresses, anchors or paths in the crate; other schemes are not made into links.
+
+A [complete small example](https://github.com/quod-bio/quod/tree/main/cli/test/fixtures/markdown-paper) is in the source repository.
 
 ## Preprint format
 

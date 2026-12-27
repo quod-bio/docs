@@ -164,7 +164,9 @@ All problems found are reported together, with two exceptions: a table stops lis
 | Failure | Example message |
 | --- | --- |
 | Missing `ro-crate-metadata.json` | `file is missing` |
-| No content: no `preprint.json`, `data/` file or graph | `entity "./" /hasPart: must contain at least 1 valid item(s): preprint.json, a data/ file or a graphs/ module` |
+| No content: no `manuscript.md`, `preprint.json`, `data/` file or graph | `entity "./" /hasPart: must contain at least 1 valid item(s): manuscript.md, preprint.json, a data/ file or a graphs/ module` |
+| Both `manuscript.md` and `preprint.json` | `a crate has manuscript.md or preprint.json, not both` |
+| `manuscript.md` exists but is not listed | `file is not listed in the root hasPart` |
 | `preprint.json` exists but is not listed | `file is not listed in the root hasPart` |
 | `preprint.json` is listed but `isBasedOn` is missing | `entity "./": must have required property 'isBasedOn'` |
 | Invalid JSON | `invalid JSON: …` |
@@ -178,6 +180,19 @@ All problems found are reported together, with two exceptions: a table stops lis
 | File in `data/` or `graphs/` not in the root `hasPart` | `file is not listed in the root hasPart` |
 
 Files whose names start with `.` are ignored.
+
+### Manuscript
+
+See the [manuscript format](/standard/schemas#manuscript-format).
+
+| Failure | Example message |
+| --- | --- |
+| Invalid LaTeX | `line 12: invalid math: …` |
+| Image from elsewhere, an SVG, or outside `figures/` and `assets/` | `line 20: image "…" must be graphs/<name>.js or a PNG, JPEG, GIF or WebP file in figures/ or assets/; nothing is loaded from elsewhere` |
+| Graph inside other text | `line 20: graph "graphs/fig1.js" must stand in a paragraph of its own` |
+| Graph placed twice | `line 31: graph "graphs/fig1.js" is placed more than once` |
+| Graph the crate does not declare | `shows graphs/fig2.js, which is not a graph of this crate` |
+| Missing image file | `shows figures/fig1.png, which is not a file in the crate` |
 
 ### Licence and provenance
 
@@ -270,7 +285,7 @@ quod-bio build [dir] [--out <dir>] [--base <path>] [--skip-check]
   Build without validating first.
 </ParamField>
 
-Writes `index.html`, `assets/`, the crate files, JSON twins of each table, `croissant.json` and `llms.txt`. See [build outputs](/standard/overview#build-outputs). A rebuild removes only files an earlier build recorded in `.quod-build.json`.
+Writes `index.html`, `assets/`, the crate files, JSON twins of each table, `croissant.json` and `llms.txt`. A [`manuscript.md`](/standard/schemas#manuscript-format) is compiled into the page, and the images it shows are copied with it. See [build outputs](/standard/overview#build-outputs). A rebuild removes only files an earlier build recorded in `.quod-build.json`.
 
 ## dev
 
@@ -353,14 +368,19 @@ quod-bio publish [dir] --to <github-pages|quod> [options]
     </ParamField>
   </Tab>
   <Tab title="quod">
+    <ParamField path="--visibility" type="string">
+      `public`, `unlisted` or `private`. Omitted, an existing repository keeps its visibility and a new one is public. Only `unlisted` and `private` publishes may leave out the licence. See [visibility](/publishing/quod-hosted#visibility).
+    </ParamField>
     <ParamField path="--slug" type="string">
       Publication slug. Defaults to `quod:slug`. If the crate declares `quod:slug`, the CLI rejects a different `--slug` before building or uploading.
     </ParamField>
     <ParamField path="--url" type="string">
-      Publish endpoint. Also set by `QUOD_PUBLISH_URL`. Defaults to the one received at sign-in.
+      The server's functions URL, for a self-hosted server. Also set by `QUOD_PUBLISH_URL`. Defaults to the one received at sign-in.
     </ParamField>
   </Tab>
 </Tabs>
+
+`--to quod` publishes to `https://quod.bio/<handle>/<slug>` and uploads only new or changed files.
 
 Guides: [GitHub Pages](/publishing/github-pages), [quod.bio](/publishing/quod-hosted).
 
@@ -370,6 +390,6 @@ Guides: [GitHub Pages](/publishing/github-pages), [quod.bio](/publishing/quod-ho
 | --- | --- |
 | `QUOD_AUTH_URL` | Sign-in page for `login` |
 | `QUOD_CONFIG_DIR` | Folder holding `credentials.json` |
-| `QUOD_PUBLISH_URL` | Publish endpoint for `publish --to quod` |
+| `QUOD_PUBLISH_URL` | Functions URL for `publish --to quod` |
 | `QUOD_SUPABASE_URL` | For a self-hosted backend: base URL of the publish and token endpoints |
 | `QUOD_SUPABASE_ANON_KEY` | For a self-hosted backend: public key used to refresh the session |
