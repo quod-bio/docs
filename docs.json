@@ -26,9 +26,21 @@
   "favicon": "/favicon.svg",
   "navbar": {
     "links": [
-      { "label": "GitHub", "href": "https://github.com/quod-bio/quod" },
-      { "label": "quod.bio", "href": "https://quod.bio" }
-    ]
+      { "label": "Explore", "href": "https://quod.bio/explore" },
+      { "label": "Thesis", "href": "https://quod.bio/thesis" },
+      { "label": "Blog", "href": "https://quod.bio/blog" },
+      { "label": "Roadmap", "href": "https://quod.bio/roadmap" }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Sign in",
+      "href": "https://quod.bio/auth"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/quod-bio/quod"
+    }
   },
   "navigation": {
     "groups": [
