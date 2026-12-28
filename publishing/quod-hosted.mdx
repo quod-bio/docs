@@ -82,8 +82,8 @@ These apply only to `quod.bio`, not to the [Quod Standard](/standard/overview) o
 | `ro-crate-metadata.json`, `preprint.json` | 5 MiB each |
 | File list and crate metadata together | 1 MiB |
 | Files per version | 1000 |
-| Private storage (Alpha) | 500 GB |
-| Public storage | 50 GB soft limit, raised free of charge for open science |
+| Public storage | 100 GB |
+| Private and unlisted storage | 25 GB |
 | Slug length | 100 characters |
 
 The CLI checks file sizes and counts before sending anything. `build` still runs first, so its [ceiling for large tables](/standard/overview#data-scale-and-large-datasets) applies. You can also keep originals elsewhere and link them in [`quod:fullData`](/standard/schemas#full-data-outside-the-package).

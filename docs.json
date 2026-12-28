@@ -21,25 +21,19 @@
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg",
-    "href": "https://quod.bio"
+    "href": "/"
   },
   "favicon": "/favicon.svg",
   "navbar": {
     "links": [
-      { "label": "Explore", "href": "https://quod.bio/explore" },
-      { "label": "Thesis", "href": "https://quod.bio/thesis" },
-      { "label": "Blog", "href": "https://quod.bio/blog" },
-      { "label": "Roadmap", "href": "https://quod.bio/roadmap" }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Sign in",
-      "href": "https://quod.bio/auth"
-    }
+      { "label": "quod.bio", "href": "https://quod.bio" }
+    ]
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/quod-bio/quod"
+      "github": "https://github.com/quod-bio/quod",
+      "discord": "https://discord.gg/zu8VrP4zHU",
+      "bluesky": "https://bsky.app/profile/quod-bio.bsky.social"
     }
   },
   "navigation": {
