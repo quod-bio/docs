@@ -29,7 +29,7 @@ Quod is an open toolchain for developers and computational researchers. You give
   </div>
 </div>
 
-[RO-Crate](https://w3id.org/ro/crate/1.1) is the packaging standard underneath. There is no lock-in. A Quod is plain files: CSV, JSON and JavaScript. It works on your machine, on GitHub Pages, on any static host, or on `quod.bio`.
+[RO-Crate](https://w3id.org/ro/crate/1.1) is the packaging standard underneath. There is no lock-in. A Quod is plain files: CSV or Parquet, JSON and JavaScript. It works on your machine, on GitHub Pages, on any static host, or on `quod.bio`.
 
 ## How it fits together
 
@@ -38,11 +38,11 @@ my-paper/
   ro-crate-metadata.json   # provenance, licences, tables, graphs
   manuscript.md            # optional: the authors' text (or preprint.json)
   PROMPT.md                # optional: starter prompt for an AI assistant
-  data/                    # CSV tables and their schemas
+  data/                    # CSV or Parquet tables and their schemas
   graphs/                  # optional: one ES module per interactive figure
 ```
 
-`quod-bio check` validates the folder, `quod-bio build` compiles it into a page with [Croissant 1.0](http://mlcommons.org/croissant/1.0) metadata and `llms.txt`, and `quod-bio mcp` serves it to an assistant.
+`quod-bio check` validates the folder, `quod-bio build` compiles it into a page with [Croissant 1.0](http://mlcommons.org/croissant/1.0) metadata and `llms.txt`, and `quod-bio mcp` serves it to an assistant. All three work offline. From Python or a notebook, [`import quod_bio`](/python/sdk) reads and authors the same files.
 
 The open standard has **no dataset size limit**. Individual tools have [practical ceilings](/standard/overview#data-scale-and-large-datasets), and hosted publishing on `quod.bio` has [upload limits](/publishing/quod-hosted#hosted-limits).
 
@@ -54,6 +54,9 @@ The open standard has **no dataset size limit**. Individual tools have [practica
   </Card>
   <Card title="CLI reference" icon="terminal" href="/cli/overview">
     Every command and flag.
+  </Card>
+  <Card title="Python SDK" icon="code" href="/python/sdk">
+    Open a Quod as DataFrames, or author one.
   </Card>
   <Card title="The Quod Standard" icon="box" href="/standard/overview">
     The RO-Crate profile behind every Quod.

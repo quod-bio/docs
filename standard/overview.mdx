@@ -13,9 +13,10 @@ manuscript.md              # optional: the authors' text in Markdown, or
 preprint.json              # optional: the authors' text imported from a preprint
 README.md                  # optional human summary
 PROMPT.md                  # optional starter prompt for an AI assistant
-data/<name>.csv            # canonical tables: UTF-8, LF, one observation per row
-data/<name>.schema.json    # Frictionless Table Schema for that CSV
-data/<name>.json           # optional pre-cast JSON twin of the CSV
+data/<name>.csv            # a table: UTF-8, LF, one observation per row, or
+data/<name>.parquet        # the same as Apache Parquet
+data/<name>.schema.json    # Frictionless Table Schema for that table, or for an external one
+data/<name>.json           # optional pre-cast JSON twin of a CSV
 data/<file>.<ext>          # optional non-tabular file (.nw, .nwk, .tre, .cif, .json)
 graphs/<id>.js             # optional: one self-contained ES module per graph
 figures/, assets/          # optional: static raster images the manuscript or preprint shows
@@ -23,8 +24,9 @@ figures/, assets/          # optional: static raster images the manuscript or pr
 
 Only `ro-crate-metadata.json` and **at least one content part** are required. A content part is `manuscript.md`, `preprint.json`, a file in `data/` or a graph in `graphs/`. A crate may carry [`manuscript.md`](/standard/schemas#manuscript-format) or [`preprint.json`](/standard/schemas#preprint-format), never both. A paper with data and figures, a paper's text alone, a figure with its data and a bare dataset are all Quods.
 
-- **CSV is canonical.** A JSON twin is an array of row objects cast by the schema, with missing values as `null`. `build` generates twins and checks any you commit.
-- **No size limit.** The standard imposes no dataset size limit. You may keep large originals outside the package and link them in `quod:fullData`. See [data scale](#data-scale-and-large-datasets) for what that means in practice.
+- **A table is one file**, `data/<name>.csv` or [`data/<name>.parquet`](/standard/schemas#parquet-tables), never both. That file is canonical.
+- **JSON twins are for CSV only.** A twin is an array of row objects cast by the schema, with missing values as `null`. `build` generates twins and checks any you commit.
+- **No size limit.** The standard imposes no dataset size limit. You may keep large originals, and whole tables, outside the package and link them in `quod:fullData`; a table hosted elsewhere can still be [described by a schema](/standard/schemas#external-tables). See [data scale](#data-scale-and-large-datasets) for what that means in practice.
 
 ## ro-crate-metadata.json
 
@@ -68,7 +70,7 @@ This file is the only source of the paper's metadata: title, authors, DOI, licen
 | `quod:headlineFinding` | One verified sentence, at most 260 characters |
 | `quod:attribution` | Footer citation |
 | `quod:curationNotes` | Array of strings: the audit trail |
-| `quod:fullData` | Optional: `[{ name, contentSize, sha256, url, license }]`, with `contentSize` in bytes |
+| `quod:fullData` | Optional: `[{ name, contentSize, sha256, url, license }]`, with `contentSize` in bytes. An [external table](/standard/schemas#external-tables) adds `encodingFormat`, `tableName`, `schema` and optionally `rowCount` |
 | `hasPart` | `manuscript.md` or `preprint.json` if present, every `data/` file and every graph (graphs in display order), with at least one of these. List `PROMPT.md` if present (recommended) |
 
 Do not add other `quod:` properties; the JSON Schema rejects them.
@@ -85,12 +87,14 @@ A crate conforms when it passes the JSON Schemas and these checks:
 - every `@id` is unique;
 - every `hasPart` and `conformsTo` reference resolves to an entity and a file;
 - every file in `data/` and `graphs/` is listed in `hasPart`;
-- table names match file names;
-- graph inputs name declared tables and file keys;
+- table names match file names, and no two tables, local or external, share one;
+- graph inputs name local tables, their columns and file keys;
 - each module's `meta` matches its entity;
-- CSVs validate against their schemas, and JSON twins and hashes match.
+- tables, CSV or Parquet, validate against their schemas, and JSON twins and hashes match.
 
-Run all of them with [`quod-bio check`](/cli/overview#check). It requires neither `README.md` nor `PROMPT.md`. Symbolic links in a crate are rejected.
+Run all of them with [`quod-bio check`](/cli/overview#check). It requires neither `README.md` nor `PROMPT.md`. Symbolic links are rejected.
+
+Checking never needs the network. Whether an external file is still at its `url`, unchanged, is a separate check: [`check --verify-remote`](/cli/overview#verify-remote-files). A validator should also **warn**, without failing, when a graph reads a Parquet table of more than 25 MiB (26,214,400 bytes), because the reader's browser has to decode it.
 
 The JSON Schemas are [`quod-crate.schema.json`](https://quod.bio/spec/v0.1/schema/quod-crate.schema.json), [`quod-preprint.schema.json`](https://quod.bio/spec/v0.1/schema/quod-preprint.schema.json) and [`quod-table.schema.json`](https://quod.bio/spec/v0.1/schema/quod-table.schema.json).
 
@@ -105,14 +109,15 @@ The JSON Schemas are [`quod-crate.schema.json`](https://quod.bio/spec/v0.1/schem
 | `<link rel="describedby">` | Points to `ro-crate-metadata.json` |
 | `<link rel="alternate" type="text/markdown" href="llms.txt">` | Lets agents find `llms.txt` from the page |
 | `#quod-static` block in `index.html` | [Static summary](#reading-the-page-without-javascript) for readers without JavaScript |
-| `llms.txt` | Title, headline finding, licence, attribution, authors, links (including `manuscript.md` or `preprint.json` if present), a manuscript's abstract and outline, and tables with columns and units |
-| `sha256` | Lowercase hex of each `data/` file, written into the built crate |
+| `llms.txt` | Title, headline finding, licence, attribution, authors, links (including `manuscript.md` or `preprint.json` if present), a manuscript's abstract and outline, and local and external tables with columns and units |
+| JSON twins | `data/<name>.json` for each CSV table. Parquet tables are served as they are. |
+| `sha256` | Lowercase hex of each `data/` file, written into the built Quod |
 
 A `manuscript.md` is compiled to static HTML at build time, with [math](/standard/schemas#math) already typeset by KaTeX, so no Markdown or math code runs in the page. The contents tree beside the paper is built from its headings and figures.
 
 ### Reading the page without JavaScript
 
-The built HTML is readable by `curl`, crawlers and AI agents. A static `<div id="quod-static">` block lists each table's name and columns with units, links to its CSV and schema, and links to `ro-crate-metadata.json`, `croissant.json` and `llms.txt`. With a preprint it also states the headline finding, and repeats the `preprint.json` abstract when the paper has its own "Abstract" section. In a browser with JavaScript the block is hidden and removed.
+The built HTML is readable by `curl`, crawlers and AI agents. A static `<div id="quod-static">` block lists each table's name and columns with units, links to its data file and schema (for an external table, its `url`), and links to `ro-crate-metadata.json`, `croissant.json` and `llms.txt`. With a preprint it also states the headline finding, and repeats the `preprint.json` abstract when the paper has its own "Abstract" section. In a browser with JavaScript the block is hidden and removed.
 
 ### Pages without graphs or a paper
 
@@ -122,9 +127,11 @@ The page shows only the views the crate has content for. **Data** is always ther
 
 - a summary card per column: non-null and missing counts; range and mean for numbers; unique count for text and booleans, with the top three values when values repeat;
 - a preview of the first 50 rows;
-- CSV, JSON and schema links.
+- links to the data (CSV and JSON, or Parquet) and the schema.
 
 With JavaScript, readers can also filter and sort that preview. Both act on the rows shown, not the whole table.
+
+**External tables** appear in **Data** with their columns, size, SHA-256, licence and Python and DuckDB snippets. See [external tables](/standard/schemas#external-tables).
 
 **Without `manuscript.md` or `preprint.json`**, an **Overview** header takes the place of the paper (labelled **Dataset** when there are no graphs either). It shows the root `name`, authors, headline finding, description, date and licence, plus any curation notes and `quod:fullData` files.
 
@@ -133,10 +140,10 @@ With JavaScript, readers can also filter and sort that preview. Both act on the 
 | Croissant | From |
 | --- | --- |
 | `sc:Dataset` `name`, `description`, `license`, `creator`, `datePublished` | Root dataset (`creator` from `author`) |
-| `cr:FileObject` (`contentUrl`, `encodingFormat`, `sha256`) | Each `data/` entity |
-| `cr:RecordSet` per table, `key` | `quod:tableName`, `primaryKey` |
+| `cr:FileObject` (`contentUrl`, `encodingFormat`, `sha256`) | Each `data/` entity, and each external table as `external/<tableName>` with its `contentSize` |
+| `cr:RecordSet` per table, `key` | `quod:tableName` or `tableName`, `primaryKey` |
 | `cr:Field` (`name`, `description`, column `source`) | Each schema field |
-| `sc:Text`, `sc:Integer`, `sc:Float`, `sc:Boolean` | `string`, `integer`, `number`, `boolean` |
+| `sc:Text`, `sc:Integer`, `sc:Float`, `sc:Boolean`, `sc:Date`, `sc:DateTime` | `string`, `integer`, `number`, `boolean`, `date`, `datetime` |
 
 ## Data scale and large datasets
 
@@ -144,31 +151,32 @@ The standard sets no dataset size limit. That is a statement about the **format*
 
 ### What data/ can hold
 
-In v0.1, **tables are CSV only**. `data/` may also hold non-tabular `.nw`, `.nwk`, `.tre`, `.cif` and `.json` files.
+Tables are **CSV or [Parquet](/standard/schemas#parquet-tables)**. `data/` may also hold non-tabular `.nw`, `.nwk`, `.tre`, `.cif` and `.json` files.
 
-**Parquet, Arrow and in-browser DuckDB are not supported in v0.1.** They are deliberately left out to keep built pages lightweight, static files with no query engine to ship.
+A built page stays static files with no query engine: there is no Arrow table format and no in-browser DuckDB. A small Parquet decoder, `assets/quod-parquet.js`, is added only when a graph reads a Parquet table.
 
 ### Where size matters
 
 | Component | How it handles data | What bounds it |
 | --- | --- | --- |
-| `quod-bio check` | Streams CSVs row by row. Primary keys are tracked in a set that grows past JavaScript's single-`Set` limit. | No fixed file-size cap. Time grows with size; memory grows with the number of primary keys. |
-| `quod-bio build` | Copies `data/` and writes a JSON twin of each table, then reads each twin back whole to count its rows | **A twin of about 512 MB**, Node's largest string. The twin is usually larger than the CSV. |
-| The page in a browser | Loads each graph's declared tables and files into memory as text, then parses the tables for every draw | **The reader's device.** This is the practical limit. |
-| `quod-bio mcp` | Re-reads `data/` on every call | [Latency and memory](/cli/mcp#large-data-folders) |
-| Hosted `quod.bio` | Stores each version's files | [5 GiB per file, 1000 files per version and your storage quota](/publishing/quod-hosted#hosted-limits). Publishing runs `build` first, so its twin ceiling applies too. |
+| `quod-bio check` | Streams CSVs row by row and reads Parquet a page at a time. Primary keys are tracked in a set that grows past JavaScript's single-`Set` limit. | No fixed file-size cap. Time grows with size; memory grows with the number of primary keys. |
+| `quod-bio build` | Copies `data/` and writes a JSON twin of each CSV table. Parquet gets no twin; its row count comes from the file footer. | **A CSV twin of about 512 MB**, Node's largest string. The twin is usually larger than the CSV. |
+| The page in a browser | Loads each graph's declared tables and files into memory, then parses the tables for every draw. For Parquet it fetches and decodes only the columns in [`tableColumns`](/graphs/authoring#read-only-the-columns-you-need), but every row of them. | **The reader's device.** This is the practical limit. `check` warns above 25 MiB for a Parquet table a graph reads. |
+| `quod-bio mcp` | Reads tables again on every call | [Latency and memory](/cli/mcp#large-data-folders) |
+| Hosted `quod.bio` | Stores each version's files | [5 GiB per file, 1000 files per version and your storage quota](/publishing/quod-hosted#hosted-limits). Publishing runs `build` first, so the CSV twin ceiling applies too. |
 
-A table can therefore pass `check` and still fail to `build`, with `Cannot create a string longer than 0x1fffffe8 characters`. In one test, a 261 MB CSV of 12 million rows passed `check` in 16 seconds; its 645 MB twin then stopped `build`.
+A CSV table can therefore pass `check` and still fail to `build`, with `Cannot create a string longer than 0x1fffffe8 characters`. In one test, a 261 MB CSV of 12 million rows passed `check` in 16 seconds; its 645 MB twin then stopped `build`.
 
-So keep interactive tables browser-sized, and test the built page on a phone.
+So keep interactive tables browser-sized, and test the built page on a phone. Parquet makes a large table much smaller to ship and has no twin, but a graph still holds every row it asks for.
 
 ### Multi-GB datasets
 
-For sequencing reads, large matrices, Parquet, HDF5 or tarballs:
+For sequencing reads, large matrices, HDF5, tarballs or very large tables:
 
-1. Put compact, curated CSVs that drive your figures in `data/`.
+1. Put compact, curated CSV or Parquet tables that drive your figures in `data/`.
 2. Record how each was derived in `quod:sources` and `quod:curationNotes`.
 3. Keep the full files in an archive such as Zenodo and point to them with [`quod:fullData`](/standard/schemas#full-data-outside-the-package): `name`, `contentSize`, `sha256`, `url` and `license`.
+4. If a full file is a CSV or Parquet table, [describe it as an external table](/standard/schemas#external-tables), so readers and assistants see its columns without downloading it.
 
 ### Hosted and self-hosted
 

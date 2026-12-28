@@ -1,0 +1,283 @@
+---
+title: "Python SDK"
+description: "Read and author Quods from Python and notebooks with import quod_bio."
+---
+
+```python
+import quod_bio
+
+q = quod_bio.open("handle/slug", version=1)
+df = q.tables["measurements"].to_pandas()
+```
+
+The two tools share a name and do different jobs:
+
+| Tool | What it is |
+| --- | --- |
+| `npx quod-bio` | The command line tool: [`check`, `build`, `dev`, `mcp`, `publish` and more](/cli/overview). There is only one CLI, and it is this one. |
+| `import quod_bio` | A notebook-first Python library that reads and authors Quods. It installs no command. |
+
+## Install
+
+```bash
+pip install quod-bio
+```
+
+Python 3.10 or later. The core is the standard library plus [`jsonschema`](https://pypi.org/project/jsonschema/). It reads CSV tables and files, and authors Quods. Add an extra for DataFrames or Parquet:
+
+| Install | Adds |
+| --- | --- |
+| `pip install "quod-bio[parquet]"` | pyarrow: Parquet tables and `table.to_arrow()` |
+| `pip install "quod-bio[pandas]"` | pandas: `table.to_pandas()` |
+| `pip install "quod-bio[polars]"` | Polars: `table.to_polars()` |
+| `pip install "quod-bio[all]"` | All three |
+
+A Parquet table needs `parquet` as well as your DataFrame library, for example `pip install "quod-bio[parquet,pandas]"`. A call that lacks a package raises `ImportError` with the install command.
+
+<Warning>
+**Pre-release:** `quod-bio` 0.1.0 may not be on PyPI yet. If `pip` finds no such package, install it from the [source repository](https://github.com/quod-bio/quod):
+
+```bash
+git clone https://github.com/quod-bio/quod.git
+pip install "./quod/python[all]"
+```
+</Warning>
+
+## Open a Quod
+
+```python
+q = quod_bio.open("handle/slug")                      # on quod.bio
+q = quod_bio.open("handle/slug", version=1)           # pinned to version 1
+q = quod_bio.open("https://quod.bio/handle/slug/v/1") # or any static host's URL
+q = quod_bio.open("./my-quod")                        # a folder
+```
+
+```python
+quod_bio.open(source, *, version=None, token=None, cache_dir=None, base_url="https://quod.bio")
+```
+
+<ParamField path="source" type="str | PathLike" required>
+  A local folder, an `http` or `https` URL, or `"handle/slug"`. If a folder named `handle/slug` exists, the folder wins; write `"@handle/slug"` to mean the published Quod.
+</ParamField>
+<ParamField path="version" type="int | str">
+  A published version, such as `1` or `"v1"`, so an analysis does not change when the author publishes again. It is an error for a local folder, or if it disagrees with a `/v/<n>` URL.
+</ParamField>
+<ParamField path="token" type="str">
+  Token for a [private Quod](#private-quods).
+</ParamField>
+<ParamField path="cache_dir" type="str | PathLike">
+  Where downloads are kept. Defaults to `$QUOD_CACHE_DIR`, else `quod-bio/` under `$XDG_CACHE_HOME` or `~/.cache`.
+</ParamField>
+<ParamField path="base_url" type="str" default="https://quod.bio">
+  The host that `"handle/slug"` refers to, and the only one that receives `QUOD_TOKEN` or the saved login.
+</ParamField>
+
+A query string on the URL, such as the `?token=` of an unlisted share link, is kept on every request for the Quod's own files.
+
+### What a Quod holds
+
+| Attribute | Value |
+| --- | --- |
+| `q.title`, `q.description` | The root `name` and `description` |
+| `q.authors` | Author names, in order |
+| `q.license` | The licence URI |
+| `q.doi` | The DOI without `https://doi.org/`, or `None` |
+| `q.version` | The published version, or `None` when nothing says which this is, such as for a folder |
+| `q.source` | The folder or URL it was opened from |
+| `q.metadata` | A copy of `ro-crate-metadata.json` as a `dict` |
+| `q.tables` | `{name: Table}`, local tables and [external tables](/standard/schemas#external-tables) |
+| `q.files` | `{fileKey: entity}` for the non-tabular files in `data/` |
+| `q.full_data` | Every [`quod:fullData`](/standard/schemas#full-data-outside-the-package) entry |
+| `q.graphs` | The graph entities, in display order |
+
+Graph code is never run.
+
+## Tables
+
+```python
+table = q.tables["measurements"]
+
+print(table.describe())   # columns, types, units and descriptions
+table.columns             # ["sample", "value"]
+table.units               # {"value": "nM"}
+table.primary_key         # ["sample"] or None
+table.row_count           # see below
+
+df = table.to_pandas()
+df = table.to_polars(columns=["sample", "value"])
+arrow = table.to_arrow()
+```
+
+| Member | Value |
+| --- | --- |
+| `name` | The table name |
+| `location` | `"local"` (in `data/`) or `"external"` (hosted elsewhere) |
+| `format` | `"csv"` or `"parquet"` |
+| `schema` | The parsed `data/<name>.schema.json` |
+| `columns` | Column names, in order |
+| `units` | `{column: unit}` for the columns that have one |
+| `primary_key` | A list of column names, or `None` |
+| `row_count` | Counted for a table in a folder, and for a remote table once it is downloaded. An external table gives its declared `rowCount`. Otherwise `None`, as it is for Parquet without pyarrow. |
+| `describe()` | A `dict` of the above with each column's type, unit and description. It prints as an overview. |
+| `to_pandas(columns=None)` | A `pandas.DataFrame` |
+| `to_polars(columns=None)` | A `polars.DataFrame` |
+| `to_arrow(columns=None)` | A `pyarrow.Table` |
+
+`columns=` takes a list of column names. The three conversions download the table if needed. An external table is downloaded whole, verified against its size and SHA-256, and then read.
+
+Types come from the table schema, for CSV and Parquet alike:
+
+| Field type | pandas | Polars |
+| --- | --- | --- |
+| `string` | `string` | `String` |
+| `integer` | `Int64` | `Int64` |
+| `number` | `float64` | `Float64` |
+| `boolean` | `boolean` | `Boolean` |
+| `date` | `datetime64[s]` | `Date` |
+| `datetime` | `datetime64`, UTC if the values have a time zone | `Datetime`, likewise |
+
+A CSV column with datetimes both with and without a time zone is read as UTC, with a warning. Units and provenance stay on `table` and in `q.metadata`; DataFrames carry no hidden attributes.
+
+## Files
+
+`q.fetch` returns the path of a file on this machine, downloading it first if necessary.
+
+```python
+path = q.fetch("reads.h5ad")                # a quod:fullData entry, by name
+path = q.fetch("all_reads")                 # an external table
+path = q.fetch("measurements")              # a table in data/
+path = q.fetch("reads.h5ad", refresh=True)  # download again
+path = q.fetch("reads.h5ad", verify=False)  # skip the size and SHA-256 checks
+```
+
+```python
+q.fetch(name, *, verify=True, refresh=False)
+```
+
+`name` is the `tableName` or `name` of a `quod:fullData` entry, the name of a table in `data/`, or the `quod:fileKey` of a file in `data/`. Any file type works: `.zip`, `.tar.gz`, `.h5ad` and the rest. Archives are not unpacked. An unknown name raises `KeyError` and lists the names there are.
+
+With `verify=True`, a file that does not match its declared size and SHA-256 raises `quod_bio.VerificationError` and is not cached. A `quod:fullData` entry without a valid `contentSize` and `sha256` needs `verify=False`. External tables must be served over HTTPS, and redirects from HTTPS to HTTP are refused.
+
+Other problems with a Quod raise `quod_bio.QuodError`, whose `status` holds the HTTP status when a server refused a request. `VerificationError` is a subclass.
+
+## Private Quods
+
+The token is the first of:
+
+1. `quod_bio.open(..., token="…")`
+2. `$QUOD_TOKEN`
+3. the login saved by `npx quod-bio login`, in `$QUOD_CONFIG_DIR/credentials.json`, else `~/.quod/credentials.json`
+
+`QUOD_TOKEN` and the saved login are sent only to `quod.bio` (or `base_url`). A `token=` argument is sent only to the host of the Quod being opened. No token is ever sent to the hosts of external files, or over plain HTTP except to your own machine. An expired login is not renewed here: run `npx quod-bio login` again.
+
+Public Quods and local folders need no login.
+
+## Author a Quod
+
+```python
+import quod_bio
+
+q = quod_bio.init("my-quod", title="Dose response", authors=["Ada Lovelace"])
+
+q.add_table(
+    "measurements",
+    df,  # your DataFrame
+    descriptions={"sample": "Sample identifier.", "value": "Measured concentration."},
+    units={"value": "nM"},
+    primary_key="sample",
+    sources={"url": "https://doi.org/10.5281/zenodo.123", "path": "raw.tsv"},
+)
+```
+
+Changes are written to the folder, and each one is checked against the Quod schemas before anything is replaced. Only a Quod in a local folder can be changed.
+
+### init
+
+```python
+quod_bio.init(dir, *, slug=None, title="Untitled Quod", description=None,
+              license="https://creativecommons.org/licenses/by/4.0/",
+              authors=None, doi=None, force=False)
+```
+
+It writes `ro-crate-metadata.json`, a `data/` folder and a `manuscript.md` with no text yet, and returns the `Quod`. `license` is the CC BY 4.0 or CC0 1.0 URI. An author is a name, or a `dict` with `name` and optionally `orcid`. `slug` defaults to the folder name. `force=True` replaces an existing `ro-crate-metadata.json` with one that declares none of the files already there; the files are not deleted.
+
+To start from a preprint, use [`npx quod-bio init --from-doi`](/cli/overview#start-from-a-preprint).
+
+### add_table
+
+```python
+q.add_table(name, data, *, format=None, descriptions=None, units=None, primary_key=None,
+            sources=None, compression="snappy", overwrite=False)
+```
+
+<ParamField path="name" type="str" required>
+  A `snake_case` table name.
+</ParamField>
+<ParamField path="data" type="DataFrame | Table | list | dict | str | PathLike" required>
+  A pandas, Polars or pyarrow table, a list of dicts, a dict of lists, or the path of a `.csv` or `.parquet` file.
+</ParamField>
+<ParamField path="format" type="str">
+  `"csv"` or `"parquet"`. A file keeps its own format by default; anything else is written as CSV.
+</ParamField>
+<ParamField path="compression" type="str" default="snappy">
+  For Parquet: `"snappy"`, `"zstd"`, `"gzip"` or `"none"`.
+</ParamField>
+<ParamField path="sources" type="str | dict | list">
+  Where the data came from: a URL, a [`quod:sources`](/standard/schemas#sources) item, or a list of them.
+</ParamField>
+<ParamField path="overwrite" type="bool">
+  Replace a table of the same name.
+</ParamField>
+
+`descriptions` and `units` are `{column: text}`. `primary_key` is a column name or a list. The call returns the new `Table`.
+
+```python
+# No extra package needed:
+q.add_table("groups", [{"sample": "s1", "group": "control"}, {"sample": "s2", "group": "treated"}])
+
+q.add_table("large", df, format="parquet", compression="zstd")  # needs quod-bio[parquet]
+q.add_table("imported", "results.csv")                          # types inferred from the text
+q.add_table("measurements", df2, overwrite=True)
+```
+
+Types are inferred as `string`, `integer`, `number`, `boolean`, `date` or `datetime`. Nested values, NaN and infinity are refused. A DataFrame's index is not written; call `reset_index()` to keep it. pandas has no date type, so a column of `datetime.date` objects becomes `date` and a `datetime64` column becomes `datetime`.
+
+Missing column descriptions and sources are filled with placeholders for you to replace, as is the headline finding that `init` writes.
+
+### add_external_table
+
+Describe a table hosted on Zenodo, S3, R2 or another HTTPS host, before or after you upload it:
+
+```python
+q.add_external_table(
+    "all_reads",
+    url="https://zenodo.org/records/123/files/all_reads.parquet",
+    license="CC BY 4.0",
+    from_path="build/all_reads.parquet",
+    descriptions={"read_id": "Read name."},
+)
+```
+
+```python
+q.add_external_table(name, *, url, license, from_path=None, sha256=None, content_size=None,
+                     encoding_format=None, file_name=None, descriptions=None, units=None,
+                     primary_key=None, row_count=None, fields=None, overwrite=False)
+```
+
+With `from_path`, the size, SHA-256, row count, format and schema are read from your local copy, which must be outside `data/`. A Parquet copy needs `quod-bio[parquet]`.
+
+Without it, give `sha256`, `content_size` and `fields` (a list of `{"name", "type", "description"}`), plus `encoding_format` if the URL does not end in `.csv` or `.parquet`. `fields` can be left out when `data/<name>.schema.json` already exists.
+
+Nothing is uploaded or downloaded. `url` must be `https`, and `license` is required. With `overwrite=True`, an external table replaces a local table of the same name and deletes its files. A table that a graph reads cannot become external.
+
+## Check and publish
+
+The SDK checks the schemas as it writes. The full validator and publishing are in the CLI:
+
+```bash
+npx quod-bio check my-quod                  # the full validator
+npx quod-bio dev my-quod                    # preview the page
+npx quod-bio publish my-quod --to quod      # needs `npx quod-bio login`
+```
+
+The package is licensed Apache-2.0.

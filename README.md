@@ -19,6 +19,10 @@ npx mint broken-links --check-anchors
 
 - `style.css` holds the Quod styling (Mintlify loads it automatically); `fonts/` self-hosts IBM Plex Mono. It targets Mintlify's markup, so look at both themes after upgrading `mint`.
 - `docs.json` holds the theme and navigation. Every page listed there is an `.mdx` file with `title` and `description` frontmatter.
-- The source of truth is [`quod-bio/quod`](https://github.com/quod-bio/quod): `spec/SPEC.md`, `cli/src/` and `page/src/`. Verify commands, flags and fields there.
+- The source of truth is [`quod-bio/quod`](https://github.com/quod-bio/quod): `spec/SPEC.md`, `cli/src/`, `page/src/` and `python/src/`. Verify commands, flags, signatures and fields there.
 - Upload limits belong to hosted `quod.bio` publishing only. The open standard has no size limit.
-- Drop the npm pre-release notice in `quickstart.mdx` once `quod-bio` is on npm (Gate 4).
+- Drop the npm pre-release notice in `quickstart.mdx` once `quod-bio` is on npm (Gate 4), and the PyPI one in `python/sdk.mdx` once it is on PyPI.
+
+## Licence
+
+These docs are licensed [CC BY 4.0](LICENSE). The IBM Plex Mono fonts keep their own licence, in [`fonts/`](fonts/LICENSE-IBM-Plex-Mono.txt).

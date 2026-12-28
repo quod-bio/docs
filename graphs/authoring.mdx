@@ -78,7 +78,7 @@ Add an entity to `@graph` and list `graphs/dots.js` in the root `hasPart`:
 | `caption` | `quod:caption` (at most 290 characters) |
 | `source` | `quod:sourceFigure` |
 | `kind` | `quod:kind`: `svg` or `webgl` |
-| `inputs` | `quod:inputs` |
+| `inputs` | `quod:inputs`, including [`tableColumns`](#read-only-the-columns-you-need) if used |
 
 `check` reads `meta` without running your code, so it must be a plain object of literal values: no variables, function calls or interpolated template strings.
 
@@ -100,7 +100,7 @@ A graph can be placed once. Graphs not placed in the text are listed after it.
   Empty, sized element with hidden overflow. Never grow it.
 </ParamField>
 <ParamField body="data" type="object">
-  `{ tables: { name: Row[] }, files: { key: string } }`. Only declared inputs, cast by schema; missing values are `null`.
+  `{ tables: { name: Row[] }, files: { key: string } }`. Only declared inputs (and only the `tableColumns` of a table that has them), cast by schema; missing values are `null`. `date` and `datetime` values are ISO 8601 strings. Rows are the same whether the table is CSV or Parquet.
 </ParamField>
 <ParamField body="theme" type="object">
   `{ mode: 'dark'|'light', tokens, categorical: [c0, c1, c2, c3] }`. See [design tokens](/graphs/kit-ui#design-tokens).
@@ -147,6 +147,47 @@ export default async function render({ data }) {
 }
 ```
 
+Graphs read only tables in `data/`. An [external table](/standard/schemas#external-tables) cannot be an input: `check` fails, and its data never enters the sandbox.
+
+## Read only the columns you need
+
+`inputs.tableColumns` limits a table's rows to the columns you list:
+
+```js
+export const meta = {
+  // …
+  inputs: {
+    tables: ['variants'],
+    files: [],
+    tableColumns: { variants: ['position', 'score'] },
+  },
+};
+```
+
+The entity's `quod:inputs` must say the same, as `meta.inputs` always does:
+
+```json
+"quod:inputs": {
+  "tables": ["variants"],
+  "files": [],
+  "tableColumns": { "variants": ["position", "score"] }
+}
+```
+
+- Each key is one of `inputs.tables`. Each list is non-empty, without repeats, and names fields of that table.
+- A table that is not named comes with every column.
+
+Use it for wide tables, and above all for Parquet:
+
+| Table | What the page fetches |
+| --- | --- |
+| Parquet | Only the listed columns, by HTTP byte ranges, then decodes them. A host that ignores `Range` gets one request for the whole file instead. |
+| CSV | The whole JSON twin, then drops the other columns before the graph sees the rows. |
+
+The Parquet decoder is a separate chunk, `assets/quod-parquet.js`, which the page loads only when a graph reads a Parquet table. It runs in the page, never inside a graph's iframe: the graph just receives rows. The sandbox and its policy are unchanged.
+
+`quod-bio check` warns, without failing, when a graph reads a Parquet table larger than 25 MiB. `tableColumns` does not silence it: the warning is about the file's size.
+
 ## Security model
 
 Graph code is untrusted. Several independent layers contain it:
@@ -187,7 +228,7 @@ No `fetch`, remote URLs, CDN scripts or `import` statements. Use the injected li
 - **Fonts**, self-hosted WOFF2 (Newsreader, Schibsted Grotesk, IBM Plex Mono), embedded in the frame as `data:` URIs.
 - **The frame document**: the page inlines the libraries, fonts and runtime into each iframe's `srcdoc`, so the frame requests nothing.
 
-The page, not the graph, fetches your module and its declared inputs from its own site, then passes them in one `postMessage`: `data.tables` from the cast JSON twins and `data.files` as UTF-8 strings. The module is imported from a `blob:` URL.
+The page, not the graph, fetches your module and its declared inputs from its own site, then passes them in one `postMessage`: `data.tables` from the cast JSON twins (CSV) or decoded from the file (Parquet), and `data.files` as UTF-8 strings. The module is imported from a `blob:` URL.
 
 Each graph has its own iframe with its own copy of the libraries, started as it comes within 800 px of the screen.
 

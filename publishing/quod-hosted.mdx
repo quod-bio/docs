@@ -23,7 +23,7 @@ description: "Sign in, claim a handle and publish to quod.bio/<handle>/<slug>."
     npx quod-bio publish --to quod --dry-run
     ```
 
-    This lists the address, visibility, files and total size. Nothing is sent.
+    This lists the address, visibility, files and total size. Nothing is sent. Like a real publish, it needs you to be signed in.
   </Step>
   <Step title="Publish">
     ```bash
@@ -58,7 +58,7 @@ npx quod-bio publish --to quod --visibility unlisted   # or private, or public
 | `unlisted` | You, and anyone with the share link |
 | `private` | You |
 
-- Leave out `--visibility` to keep a repository's current visibility. A new repository is **public**.
+- Leave out `--visibility` to keep a Quod's current visibility. A new Quod is **public**.
 - The first unlisted publish prints a shareable `?token=` link **once**. Save it, or [rotate it](#dashboard) later. Anyone who has the link can read the Quod.
 - A draft without an open licence can be published as `private` or `unlisted`. Pass the flag on each publish of such a draft. `quod-bio check` on its own always asks for the licence.
 
@@ -70,7 +70,7 @@ The CLI builds the crate, then publishes in three steps:
 2. **Upload.** The files are streamed directly to storage, a few at a time, with retries.
 3. **Commit.** The server checks the upload and creates the new version.
 
-Files are deduplicated by hash across your versions and repositories, so a republish sends only new or changed files.
+Files are deduplicated by hash across your versions and Quods, so a republish sends only new or changed files.
 
 ## Hosted limits
 
@@ -86,7 +86,7 @@ These apply only to `quod.bio`, not to the [Quod Standard](/standard/overview) o
 | Private and unlisted storage | 25 GB |
 | Slug length | 100 characters |
 
-The CLI checks file sizes and counts before sending anything. `build` still runs first, so its [ceiling for large tables](/standard/overview#data-scale-and-large-datasets) applies. You can also keep originals elsewhere and link them in [`quod:fullData`](/standard/schemas#full-data-outside-the-package).
+The CLI checks file sizes and counts before sending anything. `build` still runs first, so its [ceiling for large CSV tables](/standard/overview#data-scale-and-large-datasets) applies. You can also keep originals elsewhere and link them in [`quod:fullData`](/standard/schemas#full-data-outside-the-package); those files, [external tables](/standard/schemas#external-tables) included, are not uploaded.
 
 ## What gets uploaded
 
@@ -110,12 +110,12 @@ The server requires a slug equal to `quod:slug`, and a CC BY 4.0 or CC0 1.0 root
 
 ## Dashboard
 
-Sign in at [quod.bio/dashboard](https://quod.bio/dashboard) to manage your repositories:
+Sign in at [quod.bio/dashboard](https://quod.bio/dashboard) to manage your Quods:
 
-- change a repository's visibility;
+- change a Quod's visibility;
 - rotate an unlisted share link;
 - re-release a version;
-- archive or delete a repository;
+- archive or delete a Quod;
 - see how much of your storage quota is used;
 - add your verified ORCID iD.
 
