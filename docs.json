@@ -47,6 +47,10 @@
         "pages": ["cli/overview", "cli/mcp"]
       },
       {
+        "group": "Python SDK",
+        "pages": ["python/sdk"]
+      },
+      {
         "group": "The Quod Standard",
         "pages": ["standard/overview", "standard/schemas"]
       },

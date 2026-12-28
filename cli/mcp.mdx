@@ -1,13 +1,13 @@
 ---
 title: "Local MCP Server"
-description: "Let an AI assistant read a Quod's text, tables and provenance with quod-bio mcp."
+description: "Let an AI assistant read a Quod's text, CSV and Parquet tables and provenance with quod-bio mcp."
 ---
 
 ```bash
 quod-bio mcp [dir]
 ```
 
-`quod-bio mcp` serves one Quod over stdio using the [Model Context Protocol](https://modelcontextprotocol.io). It runs on your machine and is read-only. Your MCP client starts it for you.
+`quod-bio mcp` serves one Quod over stdio using the [Model Context Protocol](https://modelcontextprotocol.io). It runs on your machine, is read-only and works offline, with no sign-in. Your MCP client starts it for you. It queries CSV and [Parquet](/standard/schemas#parquet-tables) tables alike, and describes [external tables](#external-tables) without downloading them.
 
 ## Connect a client
 
@@ -76,7 +76,7 @@ These come from the server's source (`cli/src/commands/mcp.ts`), not from a sett
 | --- | --- |
 | Tool annotations | Every tool declares `readOnlyHint: true` and `openWorldHint: false`. No `destructiveHint` or `idempotentHint` is set. |
 | No disk writes | The server only reads files. It creates no cache, index or temporary file. |
-| No network calls | It speaks newline-delimited JSON-RPC 2.0 on stdin and stdout and opens no sockets. (`npx` itself may contact npm to download the package.) |
+| No network calls | It speaks newline-delimited JSON-RPC 2.0 on stdin and stdout and opens no sockets, including for external tables. (`npx` itself may contact npm to download the package.) |
 | Graph code never runs | `graphs/*.js` is parsed to read `meta`, never imported or executed. |
 | One folder | It serves the crate folder given on the command line. No tool takes a path: tables and sections are looked up by name among the crate's own. |
 | No symbolic links | A link in place of a root file, `data/`, `graphs/` or anything inside them is never followed. `quod_check` reports it. |
@@ -107,7 +107,7 @@ A tool that fails returns a normal result with `isError: true` and a plain-text 
 
 | Message | Cause |
 | --- | --- |
-| `unknown table "…"; tables: …` | No such table, or `table` was omitted |
+| `unknown table "…"; tables: …` | No such table, or `table` was omitted. External tables are listed with `(external)`. |
 | `unknown column "…"; columns: …` | Bad name in `columns` or `filter.column` |
 | `limit must be an integer >= 1` | `limit` is `0`, fractional or not a number |
 | `offset must be an integer >= 0` | `offset` is negative, fractional or not a number |
@@ -118,7 +118,8 @@ A tool that fails returns a normal result with `isError: true` and a plain-text 
 | `preprint.json is not a readable JSON file` | `quod_read_preprint` when the file is not valid JSON or not a regular file |
 | `ro-crate-metadata.json: …` | The descriptor is missing or not valid JSON |
 | `data/<name>.schema.json: …` | The table schema is malformed |
-| `data/<name>.csv, row …: …` | A row does not fit the schema. Querying and listing stop at the first problem; run `quod_check` for the full report. |
+| `data/<name>.csv, row …: …` | A row does not fit the schema. The call stops at the first problem; run `quod_check` for the full report. |
+| `data/<name>.parquet: …` | The file cannot be read, or its columns or values do not fit the schema |
 
 Protocol mistakes are JSON-RPC errors instead:
 
@@ -156,6 +157,7 @@ Each `inputSchema` says `additionalProperties: false`, but the server does not v
   "curation_notes": ["Starter crate from `quod-bio init`: every value is a placeholder."],
   "tables": ["example"],
   "files": [],
+  "full_data": [],
   "graphs": [
     {
       "path": "graphs/overview.js",
@@ -174,7 +176,8 @@ Each `inputSchema` says `additionalProperties: false`, but the server does not v
 | `license` | string | Root licence URI |
 | `authors` | string[] | `Person` names in order |
 | `curation_notes` | string[] | `quod:curationNotes` |
-| `tables` | string[] | Table names in `hasPart` order |
+| `tables` | string[] | Names of the tables in `data/`, in `hasPart` order |
+| `full_data` | object[] | Each `quod:fullData` entry: `name`, `url`, `content_size`, `sha256`, `license`, `encoding_format` if set, and for a table also `table`, `schema` and `row_count` |
 | `files` | object[] | `path`, `key`, `name`, `encoding_format` for each non-tabular file |
 | `graphs` | object[] | `path`, `title`, `subtitle`, `inputs` |
 
@@ -189,6 +192,8 @@ Each `inputSchema` says `additionalProperties: false`, but the server does not v
   "tables": [
     {
       "name": "example",
+      "location": "local",
+      "format": "csv",
       "row_count": 6,
       "primary_key": ["sample"],
       "columns": [
@@ -201,7 +206,9 @@ Each `inputSchema` says `additionalProperties: false`, but the server does not v
 }
 ```
 
-`primary_key` is always an array, or `null` when the schema declares none. `row_count` excludes the header and is counted by reading every table in full.
+`location` is `local` or `external`, and `format` is `csv` or `parquet`. `primary_key` is always an array, or `null` when the schema declares none. `row_count` excludes the header. A CSV table is counted by reading it in full; a Parquet table's count comes from the file footer, without reading any rows.
+
+External tables follow the local ones, with `content_size`, `sha256`, `url`, `encoding_format` and `license` too. Their `row_count` is the declared `rowCount`, or `null`.
 
 ### quod_query_table
 
@@ -274,6 +281,17 @@ How filters compare:
 
 Rows come back in file order. `limit` in the result is the value actually applied.
 
+#### Parquet queries
+
+The result has the same shape, but the server reads only what it needs:
+
+- `total_rows` comes from the file footer.
+- With no `filter`, it decodes the requested `columns` for the requested page.
+- With a `filter`, it reads the filter column to find and count matches, then the requested columns of the matching rows. For `equals`, row groups that the file's statistics rule out are skipped.
+- `primaryKey` uniqueness is not checked here. Use `quod_check`.
+
+Ask for the `columns` you need: on a wide Parquet table it saves real work.
+
 #### Row byte cap and paging
 
 | Result property | Type | Meaning |
@@ -290,10 +308,18 @@ To page, pass `next_offset` back as `offset` until it is `null`. Do not add `lim
 Per-column statistics of one whole table, so an assistant can understand it without paging through the rows.
 
 ```json Input schema
-{ "type": "object", "properties": { "table": { "type": "string" } }, "required": ["table"], "additionalProperties": false }
+{
+  "type": "object",
+  "properties": {
+    "table": { "type": "string" },
+    "columns": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+  },
+  "required": ["table"],
+  "additionalProperties": false
+}
 ```
 
-It takes no filter or column list. Like every tool it is annotated `readOnlyHint: true` and `openWorldHint: false`.
+It takes no filter. `columns` limits the summary to those columns, in schema order; for a Parquet table only they are read. Like every tool it is annotated `readOnlyHint: true` and `openWorldHint: false`.
 
 <CodeGroup>
 ```json Arguments
@@ -341,7 +367,7 @@ It takes no filter or column list. Like every tool it is annotated `readOnlyHint
 | `distinct_count` | Always | Distinct non-missing values, counted up to 10,000 |
 | `distinct_capped` | Always | `true` when there are more than 10,000 distinct values |
 | `min`, `max`, `mean` | `integer` and `number` columns with at least one value | Over every non-missing value |
-| `top_values` | `string` and `boolean` columns | Up to five `{ value, count }`, most frequent first; ties go to the value that sorts first |
+| `top_values` | `string`, `boolean`, `date` and `datetime` columns | Up to five `{ value, count }`, most frequent first; ties go to the value that sorts first |
 
 Once a column reaches the cap, `top_values` ranks only the 10,000 values already tracked, so a frequent value that first appears later is not listed.
 
@@ -358,10 +384,10 @@ To save memory, this tool does not check `primaryKey` uniqueness, so a duplicate
 Returns the same report as [`quod-bio check --json`](/cli/overview#json-report):
 
 ```json Result
-{ "ok": true, "errors": [], "summary": { "tables": 1, "rows": 6, "files": 0, "graphs": 1 } }
+{ "ok": true, "errors": [], "warnings": [], "summary": { "tables": 1, "rows": 6, "files": 0, "graphs": 1 } }
 ```
 
-A crate that fails validation is **not** a tool error: the result has `ok: false` and the problems in `errors`.
+A Quod that fails validation is **not** a tool error: the result has `ok: false` and the problems in `errors`. It runs offline, so it never verifies remote files.
 
 ### quod_read_preprint
 
@@ -401,6 +427,31 @@ With neither file, the tool returns the error `this crate has no preprint.json`.
 
 The section list is flattened: subsections follow their parent, and a section without `level` is listed as `1`. A section returned by `id` is the object from `preprint.json`, including any `subsections`. Figures, supplementary items and references are not exposed by this tool.
 
+## External tables
+
+For an [external table](/standard/schemas#external-tables), `quod_query_table` and `quod_summarize_table` return what the Quod says about it and how to load it, instead of rows. This is a normal result, not an error. Other arguments, such as `filter`, are ignored.
+
+```json Result
+{
+  "table": "all_reads",
+  "name": "all_reads",
+  "location": "external",
+  "format": "parquet",
+  "row_count": 250000000,
+  "primary_key": null,
+  "columns": [{ "name": "read_id", "type": "string", "unit": null, "description": "Read name." }],
+  "content_size": 5368709120,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "url": "https://zenodo.org/records/123/files/all_reads.parquet",
+  "encoding_format": "application/vnd.apache.parquet",
+  "license": "CC BY 4.0",
+  "message": "\"all_reads\" is hosted elsewhere and this server works offline, so it has no rows to read. Load it with the snippet, or download url and verify it against sha256.",
+  "snippet": "import quod_bio\n\nq = quod_bio.open(\"/absolute/path/to/my-paper\")\ntable = q.tables[\"all_reads\"]"
+}
+```
+
+The values are placeholders. The snippet uses the [Python SDK](/python/sdk).
+
 ## Limits
 
 | What | Limit |
@@ -417,16 +468,19 @@ The byte cap covers the `rows` array of one copy of the result, and each result 
 
 ## Large data folders
 
-The server keeps no index and no cache between calls. Every call starts again from disk:
+The server keeps no index and no cache between calls. Every call starts again from disk, but it reads a data file only when the call needs it:
 
-1. **Every tool call** loads the crate, which reads every file in `data/` and `graphs/` once to compute its SHA-256. This includes `quod_inspect_crate` and `quod_read_preprint`.
-2. **`quod_query_table`** then streams the whole CSV, even for `limit: 1`, to count `total_rows` and `matched_rows`.
-3. **`quod_summarize_table`** streams the whole CSV of one table.
-4. **`quod_list_tables`** and **`quod_check`** stream every table.
+| Tool | CSV | Parquet |
+| --- | --- | --- |
+| `quod_inspect_crate`, `quod_read_preprint` | Reads no table | Reads no table |
+| `quod_list_tables` | Streams every table to count its rows | Reads each footer only, so the row count costs the same at any size |
+| `quod_query_table` | Streams the whole table, even for `limit: 1` | [Reads the pages and columns it needs](#parquet-queries) |
+| `quod_summarize_table` | Streams one table | Reads every row of the asked columns |
+| `quod_check` | Reads every table | Reads every table |
 
-CSV rows are read in 64 KB chunks and not held in memory. But for a table with a `primaryKey`, the other table tools and `quod_check` keep every key seen so far, to reject duplicates, so memory grows with the row count. `quod_summarize_table` skips that check and keeps at most 10,000 distinct values per column.
+CSV rows are read in 64 KB chunks and not held in memory, and Parquet is read a page at a time. But for a table with a `primaryKey`, `quod_check`, and for CSV also `quod_list_tables` and `quod_query_table`, keep every key seen so far to reject duplicates, so memory grows with the row count. `quod_summarize_table` skips that check and keeps at most 10,000 distinct values per column.
 
-Measured on one Windows 11 laptop with Node 24, for a three-column table with a string primary key (indicative only):
+Measured on one Windows 11 laptop with Node 24, for a three-column **CSV** table with a string primary key (indicative only):
 
 | Rows | CSV size | `quod_query_table` | `quod_list_tables` | Peak memory |
 | --- | --- | --- | --- | --- |
@@ -437,5 +491,5 @@ Measured on one Windows 11 laptop with Node 24, for a three-column table with a 
 Practical advice:
 
 - Keep tidy, figure-driving tables in `data/`. Link multi-GB raw files from [`quod:fullData`](/standard/schemas#full-data-outside-the-package); the server never reads or downloads them.
-- A large file in `data/` slows every call, even calls that do not use it.
-- A very large table may exceed your MCP client's tool timeout or Node's default memory limit. Split it, or filter it down before adding it to the crate.
+- Prefer Parquet for large tables, and ask for the `columns` you need.
+- A very large table may exceed your MCP client's tool timeout or Node's default memory limit. Split it, or filter it down before adding it to the Quod.

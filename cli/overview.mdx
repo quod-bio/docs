@@ -20,6 +20,38 @@ npx quod-bio <command> [options]
 
 `[dir]` is the Quod folder and defaults to the current directory. `-h`, `--help` works on the CLI and on every command; `-v`, `--version` prints the version. Unknown flags are errors.
 
+This is the only command line tool. To read and author Quods from Python or a notebook, use the [Python SDK](/python/sdk).
+
+## Offline first
+
+Every local command works without an account or a sign-in. You need to sign in only for `publish --to quod`.
+
+| Command | Network | Sign-in |
+| --- | --- | --- |
+| `init`, `init --from-dir` | No | No |
+| `init --from-doi` | The public bioRxiv API | No |
+| `check` | No | No |
+| `check --verify-remote` | The hosts of your `quod:fullData` files | No |
+| `build` | No | No |
+| `dev`, `mcp` | No | No |
+| `publish --to github-pages` | Your git remote (`--dry-run` and `--workflow` work offline) | No |
+| `login` | Yes | It signs you in |
+| `logout` | No: it deletes the local credentials file | No |
+| `publish --to quod` | Yes (`--dry-run` sends nothing) | **Yes**, including `--dry-run` |
+
+## Output
+
+In a terminal, commands print colour, marks and aligned summaries. The bare command, `quod-bio --help` and `init` show a framed banner with your sign-in status, read from the local credentials file only; the other commands show a one-line header.
+
+Output is plain text, with no banner and no colour, when any of these holds:
+
+- stdout is piped or redirected;
+- `NO_COLOR` is set to a non-empty value;
+- `TERM` is `dumb`;
+- you pass `--json`, or run `mcp`.
+
+`check --json` is the machine-readable form. Parse that, not the terminal text.
+
 ## init
 
 ```bash
@@ -59,7 +91,7 @@ This makes a dataset-only Quod, with no `preprint.json` and no graphs, that is r
 
 - **Which files:** every `.csv` directly in the folder. Subfolders, other file types and names starting with `.` are ignored. Your originals are not changed.
 - **Normalization:** each file is copied to `data/<table>.csv` as UTF-8 with no byte-order mark and LF line endings. The table name is the file name lowercased, with accents removed and other characters turned into `_`.
-- **Schema inference:** each column gets a [Frictionless](/standard/schemas#tables) type: `boolean`, `integer`, `number` or `string`. `NA`, `NaN`, `null` and `N/A` are read as missing and recorded in `missingValues`. Values with a leading zero, such as `007`, stay strings.
+- **Schema inference:** each column gets a [Frictionless](/standard/schemas#tables) type: `boolean`, `integer`, `number` or `string`. `date` and `datetime` are not inferred, so set them in the schema yourself. `NA`, `NaN`, `null` and `N/A` are read as missing and recorded in `missingValues`. Values with a leading zero, such as `007`, stay strings.
 - **Primary key:** chosen only from the first column or a column named `id`, `*_id`, `sample` or `gene*`, and only if it is text or integer, complete and unique.
 
 Replace the placeholders it writes: the description, authors, headline finding, column descriptions, units and `quod:sources`. The licence is set to CC BY 4.0, so change it if your data is CC0.
@@ -93,28 +125,60 @@ After either import, `init` runs `check`. If files already in the folder make th
 ## check
 
 ```bash
-quod-bio check [dir] [--json]
+quod-bio check [dir] [--json] [--verify-remote [--verify-sha256]]
 ```
 
 <ParamField path="--json" type="boolean">
   Print the report as JSON.
 </ParamField>
+<ParamField path="--verify-remote" type="boolean">
+  Also compare `quod:fullData` files with their hosts. Uses the network. See [verify remote files](#verify-remote-files).
+</ParamField>
+<ParamField path="--verify-sha256" type="boolean">
+  With `--verify-remote`, download every `quod:fullData` file in full and check its SHA-256. On its own it is an error.
+</ParamField>
 
-Without `--json`, a passing crate prints one line to stdout, and a failing one prints each problem and a total to stderr:
+`check` works offline unless you pass `--verify-remote`. Without `--json`, a passing Quod prints one line to stdout, and a failing one prints each problem and a total to stderr. In [plain output](#output):
 
 ```text
 error  data/example.csv, row 3, column "value": "abc" is not a valid number
 check failed: 1 problem
 ```
 
+The `tables` and `rows` it counts are those in `data/`; external tables are not counted.
+
+### Warnings
+
+Warnings are printed to stderr and do not fail the check. `build` prints them too. You get one when:
+
+- a graph reads a Parquet table larger than 25 MiB (26,214,400 bytes), which a browser has to decode;
+- with `--verify-remote`, a host does not state a file's size or does not serve byte ranges, or the local check failed so no remote file was verified.
+
+### Verify remote files
+
+```bash
+quod-bio check --verify-remote
+quod-bio check --verify-remote --verify-sha256
+```
+
+This runs after the local check passes, for every `quod:fullData` entry:
+
+| Entry | `--verify-remote` | with `--verify-sha256` |
+| --- | --- | --- |
+| Any file | Its size equals `contentSize` | Also downloads it and checks `sha256` |
+| External Parquet table | Also reads the file's footer by byte range: columns and types match the table schema, and the row count matches `rowCount` | Same |
+| External CSV table | Size only; its columns are not read | Same |
+
+A file that cannot be reached, or does not match, is an error. The `file` of the problem is its URL.
+
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| `0` | The crate is valid |
+| `0` | The Quod is valid, with or without warnings |
 | `1` | Anything else: validation failed, the folder does not exist, an unknown flag or command, or an unexpected error |
 
-There are no other codes and no warning level.
+There are no other codes.
 
 ### JSON report
 
@@ -124,6 +188,7 @@ A passing report:
 {
   "ok": true,
   "errors": [],
+  "warnings": [],
   "summary": { "tables": 1, "rows": 6, "files": 0, "graphs": 1 }
 }
 ```
@@ -139,6 +204,7 @@ A failing report, for a duplicate row with a bad value and a stray file in `data
     { "file": "data/example.csv", "row": 3, "column": "sample", "message": "duplicate primaryKey (s1)" },
     { "file": "data/notes.txt", "message": "is not a table, table schema or JSON twin, so its entity needs a quod:fileKey" }
   ],
+  "warnings": [],
   "summary": { "tables": 1, "rows": 2, "files": 1, "graphs": 1 }
 }
 ```
@@ -147,7 +213,10 @@ A failing report, for a duplicate row with a bad value and a stray file in `data
   `true` only when `errors` is empty.
 </ResponseField>
 <ResponseField name="errors" type="object[]">
-  Each has `file` and `message`. CSV problems may add `row` and `column`. Rows count CSV records from the header, which is row 1.
+  Each has `file` and `message`. Table problems may add `row` and `column`. CSV rows count records from the header, which is row 1; Parquet rows count from 1 at the first row of data.
+</ResponseField>
+<ResponseField name="warnings" type="object[]">
+  The same shape as `errors`. They do not affect `ok`.
 </ResponseField>
 <ResponseField name="summary" type="object">
   Counts of `tables`, checked `rows`, other `files` and `graphs`.
@@ -202,17 +271,18 @@ See the [manuscript format](/standard/schemas#manuscript-format).
 | Source without a licence | Every `ScholarlyArticle` and non-root `Dataset` entity needs `license` |
 | Missing sources | Every table and non-tabular file needs a non-empty `quod:sources` |
 | Bad locator | Each source needs a `url` plus `sheet` and `range`, or `path`, or `member` |
-| Bad `quod:fullData` | Each item needs `name`, `contentSize`, `sha256`, `url` and `license` |
+| Bad `quod:fullData` | Each item needs `name`, `contentSize`, `sha256`, `url` and `license`. A table also needs `tableName`, `schema`, `encodingFormat` and an `https` `url` |
 
 <Warning>
-`check` does **not** verify that a source is pinned to a commit or record version, that a URL resolves, or that a licence claim is true. The specification requires pinning; confirm it yourself.
+`check` does **not** verify that a source is pinned to a commit or record version, that a source URL resolves, or that a licence claim is true. Without `--verify-remote` it does not contact `quod:fullData` URLs either. The specification requires pinning; confirm it yourself.
 </Warning>
 
 ### Tables and files
 
 | Failure | Example message |
 | --- | --- |
-| No schema beside a CSV | `table schema for data/x.csv is missing` |
+| No schema for a table | `table schema for data/x.csv is missing`, `table schema for external table "x" is missing` |
+| Both a CSV and a Parquet file for one table | `table "x" is also data/x.csv; a table is one CSV or one Parquet file, not both` |
 | Bad [table schema](/standard/schemas#tables) | `field "value" needs a description` |
 | Entity disagrees with the file name | `"data/x.csv" quod:tableName must be "x"` |
 | Header differs from the field names or their order | `header is [a, b] but the schema fields are [b, a]` |
@@ -225,6 +295,30 @@ See the [manuscript format](/standard/schemas#manuscript-format).
 | Non-tabular file without a key | `is not a table, table schema or JSON twin, so its entity needs a quod:fileKey` |
 | Two files share a key | `duplicate quod:fileKey "…"` |
 
+### Parquet tables
+
+See [Parquet tables](/standard/schemas#parquet-tables).
+
+| Failure | Example message |
+| --- | --- |
+| Not a Parquet file | `is not a Parquet file (it does not start with PAR1)` |
+| Columns differ from the fields | `columns are [a, b] but the schema fields are [b, a]` |
+| Nested column | `column "tags" is nested (list); tables hold only string, integer, number, boolean, date and datetime columns` |
+| Wrong type, including `INT96` | `column "t" is INT96, which does not fit type datetime: INT96 is deprecated and has no time zone; write it with the TIMESTAMP logical type` |
+| Unsupported codec | `uses LZ4 compression; use snappy, zstd, gzip or none` |
+| NaN, infinity or an integer beyond ±(2^53 − 1) | `NaN is not a finite number; write missing values as null` |
+| `quod:jsonPath` on the entity | `"data/x.parquet" must not have quod:jsonPath: a Parquet table has no JSON twin` |
+
+### External tables
+
+See [external tables](/standard/schemas#external-tables).
+
+| Failure | Example message |
+| --- | --- |
+| Name already used by a local table | `quod:fullData table "x" has the same name as data/x.csv` |
+| Name used twice | `duplicate quod:fullData table "x"` |
+| Schema path does not match the name | `quod:fullData table "x" schema must be "data/x.schema.json"` |
+
 ### Graphs
 
 | Failure | Example message |
@@ -234,6 +328,9 @@ See the [manuscript format](/standard/schemas#manuscript-format).
 | `meta` is computed | `` `meta` must use literal values only `` |
 | `meta` differs from the entity | `meta.title does not match the crate entity` |
 | `quod:inputs` names something unknown | `quod:inputs names unknown table "…"` |
+| A graph input is an external table | `quod:inputs names "x", an external table; graphs read only tables in data/` |
+| `tableColumns` names a table that is not an input | `` `meta.inputs.tableColumns` names "x", which is not in inputs.tables `` |
+| `tableColumns` names an unknown column | `quod:inputs tableColumns names unknown column "c" of table "x"` |
 
 `check` never runs graph code, so it cannot catch a graph that throws. See [when a graph fails](/graphs/authoring#when-a-graph-fails).
 
@@ -285,7 +382,7 @@ quod-bio build [dir] [--out <dir>] [--base <path>] [--skip-check]
   Build without validating first.
 </ParamField>
 
-Writes `index.html`, `assets/`, the crate files, JSON twins of each table, `croissant.json` and `llms.txt`. A [`manuscript.md`](/standard/schemas#manuscript-format) is compiled into the page, and the images it shows are copied with it. See [build outputs](/standard/overview#build-outputs). A rebuild removes only files an earlier build recorded in `.quod-build.json`.
+Writes `index.html`, `assets/`, the Quod's files, JSON twins of each CSV table (Parquet tables are served as they are), `croissant.json` and `llms.txt`. A [`manuscript.md`](/standard/schemas#manuscript-format) is compiled into the page, and the images it shows are copied with it. See [build outputs](/standard/overview#build-outputs). A rebuild removes only files an earlier build recorded in `.quod-build.json`.
 
 ## dev
 
@@ -297,7 +394,7 @@ quod-bio dev [dir] [--port <n>]
   Port on `127.0.0.1`. Use `0` for any free port.
 </ParamField>
 
-Serves the built page and rebuilds when the crate changes. It does not reload the browser: refresh it yourself. A failed rebuild keeps serving the last good build. Stop with `Ctrl+C`.
+Serves the built page, with byte-range support for Parquet, and rebuilds when the Quod changes. It does not reload the browser: refresh it yourself. A failed rebuild keeps serving the last good build. Stop with `Ctrl+C`.
 
 ## mcp
 
@@ -337,6 +434,13 @@ Deletes the local credentials file.
 
 ```bash
 quod-bio publish [dir] --to <github-pages|quod> [options]
+```
+
+Only `--to quod` needs [`login`](#login). Without it, it stops with:
+
+```text
+Not signed in. Run quod-bio login first.
+(quod-bio publish --to github-pages needs no account.)
 ```
 
 <ParamField path="--to" type="string" required>
@@ -388,6 +492,7 @@ Guides: [GitHub Pages](/publishing/github-pages), [quod.bio](/publishing/quod-ho
 
 | Variable | Effect |
 | --- | --- |
+| `NO_COLOR` | Non-empty: [plain output](#output) |
 | `QUOD_AUTH_URL` | Sign-in page for `login` |
 | `QUOD_CONFIG_DIR` | Folder holding `credentials.json` |
 | `QUOD_PUBLISH_URL` | Functions URL for `publish --to quod` |
