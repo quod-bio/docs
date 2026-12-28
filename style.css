@@ -102,6 +102,42 @@ code, kbd, pre, pre *, .font-mono,
 #navbar {
   border-bottom: 1px solid var(--q-rule);
 }
+/* Scale the Quod mark + wordmark ~1.2x over Mintlify's default h-7 (1.75rem) inside the h-16 bar. */
+#navbar .nav-logo {
+  height: 2.1rem !important;
+  width: auto !important;
+  max-height: 2.1rem;
+}
+#navbar .navbar-link a {
+  color: var(--q-muted) !important;
+  font-weight: 500;
+}
+#navbar .navbar-link a:hover {
+  color: var(--q-ink) !important;
+}
+/* Match quod.bio's outlined Sign in button instead of Mintlify's solid primary pill. */
+#topbar-cta-button > a,
+a#topbar-cta-button,
+[data-layout-item="navbar-primary"] > a,
+a[data-layout-item="navbar-primary"] {
+  background: transparent !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-rule-strong) !important;
+  font-weight: 500;
+  box-shadow: none !important;
+}
+#topbar-cta-button > a:hover,
+a#topbar-cta-button:hover,
+[data-layout-item="navbar-primary"] > a:hover,
+a[data-layout-item="navbar-primary"]:hover {
+  background: var(--q-subtle) !important;
+}
+#topbar-cta-button > a svg,
+a#topbar-cta-button svg,
+[data-layout-item="navbar-primary"] > a svg,
+a[data-layout-item="navbar-primary"] svg {
+  color: var(--q-ink) !important;
+}
 #search-bar-entry {
   border: 1px solid var(--q-rule-strong);
   background: var(--q-surface) !important;
