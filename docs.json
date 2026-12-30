@@ -31,7 +31,7 @@
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg",
-    "href": "/"
+    "href": "https://quod.bio"
   },
   "favicon": "/favicon.svg",
   "navbar": {

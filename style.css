@@ -196,6 +196,10 @@ h3, h4, h5, h6,
   font-weight: 500;
 }
 @media (min-width: 1024px) {
+  /* The bar's edges sit 2rem in, like the sidebar and the table of contents below it. */
+  #navbar .lg\:px-12 {
+    padding-inline: 2rem;
+  }
   /* Mintlify puts search between the logo and the links. Flatten the wrappers so the links sit beside
      the logo, and GitHub, the theme switch and the account button sit together at the right. */
   #navbar div:has(> div > #search-bar-entry) {
@@ -215,11 +219,26 @@ h3, h4, h5, h6,
     order: 1;
     margin: 0;
   }
+  /* This wrapper also holds "Ask Assistant" on the deployed site (not in `mint dev`), so size the
+     search button itself and let the wrapper fit both. */
   #navbar div:has(> #search-bar-entry) {
     order: 2;
-    flex: 0 1 15rem;
-    min-width: 2.5rem;
+    flex: 0 1 auto;
     margin: 0 1rem 0 auto;
+  }
+  #navbar #search-bar-entry {
+    flex: none;
+    width: 15rem;
+  }
+  #navbar #assistant-entry {
+    height: 40px;
+    border: 1px solid var(--control-edge);
+    background: var(--surface);
+    --tw-ring-shadow: 0 0 #0000;
+    filter: none;
+  }
+  #navbar #assistant-entry:hover {
+    border-color: var(--rule-strong);
   }
   #navbar .navbar-link:has(a[href*="github.com"]) {
     order: 3;
@@ -264,6 +283,18 @@ h3, h4, h5, h6,
     position: relative;
     z-index: 1;
     border-color: var(--rule-strong);
+  }
+}
+/* Small desktops: tighten the links and drop the assistant's key hint so search keeps its width. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  #navbar .navbar-link a {
+    padding: 0 0.5rem;
+  }
+  #navbar #search-bar-entry {
+    width: 11rem;
+  }
+  #navbar #assistant-entry > span:last-child {
+    display: none;
   }
 }
 /* Links get a lime marker on hover; the current one (Docs) is a lime cell. */
