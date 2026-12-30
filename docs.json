@@ -4,19 +4,29 @@
   "name": "Quod",
   "description": "Turn a paper and its data into a validated RO-Crate, a local MCP server and an interactive web page.",
   "colors": {
-    "primary": "#5f8500",
+    "primary": "#7d9a05",
     "light": "#c5f82a",
-    "dark": "#5f8500"
+    "dark": "#7d9a05"
   },
   "background": {
     "color": {
-      "light": "#f6f6f8",
-      "dark": "#08090c"
+      "light": "#f7f7f8",
+      "dark": "#0a0b0d"
     }
   },
   "fonts": {
-    "heading": { "family": "Newsreader", "weight": 450 },
-    "body": { "family": "Schibsted Grotesk" }
+    "heading": {
+      "family": "Newsreader",
+      "weight": 400,
+      "source": "/fonts/newsreader.woff2",
+      "format": "woff2"
+    },
+    "body": {
+      "family": "Archivo",
+      "weight": 400,
+      "source": "/fonts/archivo.woff2",
+      "format": "woff2"
+    }
   },
   "logo": {
     "light": "/logo/light.svg",
@@ -26,8 +36,37 @@
   "favicon": "/favicon.svg",
   "navbar": {
     "links": [
-      { "label": "quod.bio", "href": "https://quod.bio" }
-    ]
+      {
+        "label": "Explore",
+        "href": "https://quod.bio/explore"
+      },
+      {
+        "label": "About",
+        "href": "https://quod.bio/about"
+      },
+      {
+        "label": "Roadmap",
+        "href": "https://quod.bio/roadmap"
+      },
+      {
+        "label": "Blog",
+        "href": "https://quod.bio/blog"
+      },
+      {
+        "label": "Docs",
+        "href": "/"
+      },
+      {
+        "label": "GitHub",
+        "icon": "github",
+        "href": "https://github.com/quod-bio/quod"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Join Alpha",
+      "href": "https://quod.bio/auth"
+    }
   },
   "footer": {
     "socials": {
@@ -40,27 +79,45 @@
     "groups": [
       {
         "group": "Get Started",
-        "pages": ["index", "quickstart"]
+        "pages": [
+          "index",
+          "quickstart"
+        ]
       },
       {
         "group": "CLI & MCP",
-        "pages": ["cli/overview", "cli/mcp"]
+        "pages": [
+          "cli/overview",
+          "cli/mcp"
+        ]
       },
       {
         "group": "Python SDK",
-        "pages": ["python/sdk"]
+        "pages": [
+          "python/sdk"
+        ]
       },
       {
         "group": "The Quod Standard",
-        "pages": ["standard/overview", "standard/schemas"]
+        "pages": [
+          "standard/overview",
+          "standard/schemas"
+        ]
       },
       {
         "group": "Custom Graphs",
-        "pages": ["graphs/authoring", "graphs/kit-ui"]
+        "pages": [
+          "graphs/authoring",
+          "graphs/kit-ui"
+        ]
       },
       {
         "group": "Publishing & Agents",
-        "pages": ["publishing/github-pages", "publishing/quod-hosted", "agents/overview"]
+        "pages": [
+          "publishing/github-pages",
+          "publishing/quod-hosted",
+          "agents/overview"
+        ]
       }
     ]
   }

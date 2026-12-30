@@ -1,5 +1,5 @@
-/* Quod editorial identity for docs.quod.bio. Tokens follow quod.bio's DESIGN.md:
-   hairlines, square corners, no shadows, lime only as a mark or a fill with dark ink. */
+/* Quod Design System 1.0 for docs.quod.bio, as far as Mintlify's markup allows.
+   Square corners, 1px rules, no shadows; lime only as a mark or a fill with near-black ink. */
 
 @font-face {
   font-family: "IBM Plex Mono";
@@ -35,155 +35,350 @@
 }
 
 :root {
-  --q-bg: #f6f6f8;
-  --q-surface: #ffffff;
-  --q-subtle: #ededf1;
-  --q-ink: #0b0c12;
-  --q-muted: #4a5069;
-  --q-rule: #e2e3ea;
-  --q-rule-strong: #c4c7d6;
-  --q-accent: #5f8500;
-  /* The darker olive keeps small text above 4.5:1 on the light ground. */
-  --q-link: #4f6f00;
-  --q-warm: #b36b00;
-  --q-lime: #c5f82a;
-  --q-lime-ink: #0a0b0d;
-  --q-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
-  --q-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --ground: #e4e5e7;
+  --page: #f7f7f8;
+  --surface: #ffffff;
+  --inset: #eeeff0;
+  --text: #0a0b0d;
+  --text-muted: #4a4e57;
+  --rule: #c9cbd0;
+  --rule-strong: #0a0b0d;
+  --control-edge: #6e7380;
+  --action: #c5f82a;
+  --action-hover: #b5e81f;
+  --on-action: #0a0b0d;
+  --action-edge: #0a0b0d;
+  --focus: #0a0b0d;
+  /* Lime that is deep enough to read on a light ground, for marks and large accents. */
+  --lime-mark: #7d9a05;
+  --warning: #8a5200;
+  --danger: #c8230f;
+  --info: #1f2bff;
+  --success: #17703a;
+  --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --mono: "IBM Plex Mono", SFMono-Regular, Consolas, monospace;
 }
 html.dark {
-  --q-bg: #08090c;
-  --q-surface: #0f1015;
-  --q-subtle: #16171f;
-  --q-ink: #eef0f8;
-  --q-muted: #a3a9bf;
-  --q-rule: #22242e;
-  --q-rule-strong: #3a3f55;
-  --q-accent: #c5f82a;
-  --q-link: #c5f82a;
-  --q-warm: #ff9e45;
+  --ground: #0a0b0d;
+  --page: #0a0b0d;
+  --surface: #121418;
+  --inset: #191c21;
+  --text: #eeeff0;
+  --text-muted: #9ba1ad;
+  --rule: #2c2f36;
+  --rule-strong: #eeeff0;
+  --action-hover: #d0ff58;
+  --action-edge: #c5f82a;
+  --focus: #eeeff0;
+  --lime-mark: #c5f82a;
+  --warning: #ffb81c;
+  --danger: #ff7a70;
+  --info: #99a3ff;
+  --success: #4cc777;
 }
 
 /* ---------- Geometry: square and flat everywhere ---------- */
 
 *, *::before, *::after {
   border-radius: 0 !important;
-}
-.card, .callout, .code-block, .code-group, #search-bar-entry, #pagination a, .accordion, .frame {
   box-shadow: none !important;
+  text-shadow: none !important;
 }
-
+:focus-visible {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 2px;
+}
 ::selection {
-  background: var(--q-lime);
-  color: var(--q-lime-ink);
+  background: var(--action);
+  color: var(--on-action);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--control-edge) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--control-edge);
 }
 
 /* ---------- Type ---------- */
 
+body {
+  font-family: var(--sans);
+  font-stretch: normal;
+  color: var(--text);
+}
 code, kbd, pre, pre *, .font-mono,
-.code-block [data-component-part="code-block-header"],
+[data-component-part="code-block-header"],
 [data-component-part="field-name"], [data-component-part="field-info-pill"] {
-  font-family: var(--q-mono) !important;
+  font-family: var(--mono) !important;
   font-variant-numeric: tabular-nums;
   font-variant-ligatures: none;
 }
-#page-title, #content h2, #content h3 {
-  font-family: var(--q-serif);
-  font-weight: 450;
-  letter-spacing: -0.025em;
+/* Newsreader is the voice of the page: its title and section openers. Smaller titles are Archivo. */
+#page-title, #content h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  color: var(--text);
 }
 #page-title {
-  color: var(--q-ink);
+  font-size: 2.75rem;
+  line-height: 1.08;
+  letter-spacing: -1px;
   word-break: normal;
 }
+#content h2 {
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+h3, h4, h5, h6,
+#content [data-component-part="step-title"], #content .card h2,
+#table-of-contents-layout button, #table-of-contents-layout span {
+  font-family: var(--sans) !important;
+}
+#content h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.1px;
+}
+/* Mono labels. */
+.eyebrow, .sidebar-group-header, .sidebar-title {
+  font-family: var(--mono) !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  line-height: 1.35;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.eyebrow, .sidebar-group-header {
+  color: var(--text-muted) !important;
+}
+@media (max-width: 699.98px) {
+  #page-title {
+    font-size: 2rem;
+  }
+  #content h2 {
+    font-size: 1.5rem;
+  }
+}
 
-/* ---------- Chrome: navbar, search, sidebar, table of contents ---------- */
+/* ---------- Top bar: 64px of surface over a strong line ---------- */
 
 #navbar {
-  border-bottom: 1px solid var(--q-rule);
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule-strong);
 }
-/* Keep the Quod Docs mark + lockup crisp at native 32px height with zero mobile clipping. */
+#navbar-transition {
+  display: none;
+}
+#navbar div {
+  border-bottom-color: transparent;
+}
 #navbar .nav-logo {
-  height: 1.95rem !important;
+  height: 2rem !important;
   width: auto !important;
-  max-height: 1.95rem;
+}
+/* The second row on small screens, with the sidebar button and the page path. */
+#navbar button.lg\:hidden {
+  border-top: 1px solid var(--rule);
 }
 #navbar .navbar-link a {
-  color: var(--q-muted) !important;
+  gap: 0.5rem;
+  color: var(--text) !important;
   font-weight: 500;
 }
-#navbar .navbar-link a:hover {
-  color: var(--q-ink) !important;
+@media (min-width: 1024px) {
+  /* Mintlify puts search between the logo and the links. Flatten the wrappers so the links sit beside
+     the logo, and GitHub, the theme switch and the account button sit together at the right. */
+  #navbar div:has(> div > #search-bar-entry) {
+    gap: 0;
+  }
+  #navbar div:has(> nav),
+  #navbar nav[aria-label="Main"],
+  #navbar nav[aria-label="Main"] > ul {
+    display: contents;
+  }
+  #navbar div:has(> div > #search-bar-entry) > div:first-child {
+    flex: none;
+    margin-right: 1rem;
+    order: 0;
+  }
+  #navbar .navbar-link {
+    order: 1;
+    margin: 0;
+  }
+  #navbar div:has(> #search-bar-entry) {
+    order: 2;
+    flex: 0 1 15rem;
+    min-width: 2.5rem;
+    margin: 0 1rem 0 auto;
+  }
+  #navbar .navbar-link:has(a[href*="github.com"]) {
+    order: 3;
+  }
+  #navbar div:has(> #theme-preference-menu-trigger) {
+    order: 4;
+    margin: 0;
+  }
+  #navbar #topbar-cta-button {
+    order: 5;
+    margin-left: -1px;
+  }
+  #navbar .navbar-link a {
+    height: 40px;
+    padding: 0 0.625rem;
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+  }
+  /* GitHub and the theme switch are square icon buttons that share a border. */
+  #navbar .navbar-link a[href*="github.com"],
+  #navbar #theme-preference-menu-trigger {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+    border: 1px solid var(--control-edge);
+  }
+  #navbar #theme-preference-menu-trigger {
+    margin-left: -1px;
+  }
+  #navbar .navbar-link a[href*="github.com"] span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #navbar .navbar-link a[href*="github.com"]:hover,
+  #navbar #theme-preference-menu-trigger:hover,
+  #topbar-cta-button a:hover {
+    position: relative;
+    z-index: 1;
+    border-color: var(--rule-strong);
+  }
 }
+/* Links get a lime marker on hover; the current one (Docs) is a lime cell. */
+#navbar .navbar-link a:not([href*="github.com"]):not([href="/"]):hover,
+[aria-label="Mobile menu"] .navbar-link a:hover {
+  background: var(--action) !important;
+  color: var(--on-action) !important;
+}
+#navbar .navbar-link a[href="/"],
+[aria-label="Mobile menu"] .navbar-link a[href="/"] {
+  background: var(--action) !important;
+  border: 1px solid var(--action-edge) !important;
+  color: var(--on-action) !important;
+}
+#topbar-cta-button a {
+  height: 40px;
+  padding: 0 1rem;
+  border: 1px solid var(--control-edge);
+  font-weight: 600;
+}
+#topbar-cta-button a > span, #topbar-cta-button a > div > svg {
+  display: none;
+}
+#topbar-cta-button a > div {
+  gap: 0.5rem;
+}
+#topbar-cta-button a > div span {
+  color: var(--text) !important;
+}
+/* Lucide "arrow-right", the design system's "next". */
+#topbar-cta-button a > div::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: var(--text);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- Search, sidebar, table of contents ---------- */
+
 #search-bar-entry {
-  border: 1px solid var(--q-rule-strong);
-  background: var(--q-surface) !important;
-  color: var(--q-muted) !important;
+  height: 40px;
+  border: 1px solid var(--control-edge);
+  background: var(--surface) !important;
+  color: var(--text-muted) !important;
   --tw-ring-shadow: 0 0 #0000 !important;
   filter: none !important;
 }
 #search-bar-entry:hover {
-  border-color: var(--q-muted);
+  border-color: var(--rule-strong);
 }
-
-/* The current page is a lime fill with dark ink, in both themes. */
+/* The current page is a lime fill with near-black ink, in both themes. */
 li > a[class~="bg-primary/10"] {
-  background: var(--q-lime) !important;
-  color: var(--q-lime-ink) !important;
-  text-shadow: none !important;
+  background: var(--action) !important;
+  outline: 1px solid var(--action-edge);
+  outline-offset: -1px;
+  color: var(--on-action) !important;
   font-weight: 600;
 }
 li > a[class~="bg-primary/10"] * {
-  color: var(--q-lime-ink) !important;
+  color: var(--on-action) !important;
 }
-
-.eyebrow {
-  font-family: var(--q-mono);
-  font-weight: 400;
-  font-size: 0.75rem;
-  color: var(--q-link) !important;
+#table-of-contents a {
+  border-left: 2px solid transparent;
+  padding-left: 0.625rem;
 }
 #table-of-contents a:not([data-active="true"]) {
-  color: var(--q-muted) !important;
+  color: var(--text-muted) !important;
 }
 #table-of-contents a[data-active="true"] {
-  color: var(--q-link) !important;
+  border-left-color: var(--rule-strong);
+  color: var(--text) !important;
 }
 
-/* ---------- Links ---------- */
+/* ---------- Links: text with an underline, and a lime marker on hover ---------- */
 
 #content a:not(.card):not(.quod-btn):not([href^="#"]) {
-  color: var(--q-ink);
+  color: var(--text);
+  font-weight: inherit;
   border-bottom: 0;
   text-decoration: underline;
-  text-decoration-color: var(--q-accent);
+  text-decoration-color: currentColor;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
 }
 #content a:not(.card):not(.quod-btn):not([href^="#"]):hover {
-  color: var(--q-link);
-  text-decoration-thickness: 2px;
+  background: var(--action);
+  color: var(--on-action);
+}
+#content a:not(.card):not(.quod-btn):not([href^="#"]):hover code {
+  color: var(--on-action) !important;
+  background: transparent !important;
 }
 
 /* ---------- Code ---------- */
 
 #content :not(pre) > code {
-  background: var(--q-subtle) !important;
-  border: 1px solid var(--q-rule-strong);
-  color: var(--q-ink) !important;
+  background: var(--inset) !important;
+  border: 1px solid var(--rule);
+  color: var(--text) !important;
   font-size: 0.85em;
   font-weight: 400;
   padding: 0.05em 0.3em;
   overflow-wrap: anywhere;
 }
 .code-block, .code-group {
-  border: 1px solid var(--q-rule-strong) !important;
-  background: var(--q-surface) !important;
+  border: 1px solid var(--rule) !important;
+  background: var(--surface) !important;
 }
 .code-group .code-block {
   border: 0 !important;
 }
-.code-block div:not([data-floating-buttons] *), .code-block pre, .code-block pre code {
+.code-block div:not([data-floating-buttons] *), .code-block pre, .code-block pre code,
+.code-block-background {
   background-color: transparent !important;
 }
 /* Mintlify's fade under the copy button reads as a second panel on these surfaces. */
@@ -191,58 +386,83 @@ li > a[class~="bg-primary/10"] * {
   display: none !important;
 }
 [data-testid="copy-code-button"] {
-  border: 1px solid var(--q-rule-strong);
-  background: var(--q-surface) !important;
+  border: 1px solid var(--control-edge);
+  background: var(--surface) !important;
 }
 [data-testid="copy-code-button"] svg {
-  color: var(--q-muted);
+  color: var(--text-muted);
 }
 [data-testid="copy-code-button"]:hover {
-  border-color: var(--q-ink);
+  border-color: var(--rule-strong);
 }
 [data-testid="copy-code-button"]:hover svg {
-  color: var(--q-ink);
+  color: var(--text);
 }
 
-/* ---------- Cards, callouts, pagination ---------- */
+/* ---------- Cards, callouts, steps, pagination ---------- */
 
 .card {
-  background: var(--q-surface) !important;
-  border: 1px solid var(--q-rule-strong) !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--rule) !important;
   --tw-ring-shadow: 0 0 #0000 !important;
 }
 .card:hover {
-  border-color: var(--q-accent) !important;
+  border-color: var(--rule-strong) !important;
 }
+/* A notice: surface, a hairline, and the status colour on its icon only. */
 .callout {
-  background: var(--q-surface) !important;
-  border: 1px solid var(--q-rule-strong) !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--rule) !important;
 }
-.callout[data-callout-type="warning"] {
-  border-color: var(--q-warm) !important;
+.callout [data-component-part="callout-icon"] svg {
+  color: var(--info);
+}
+.callout[data-callout-type="warning"] [data-component-part="callout-icon"] svg {
+  color: var(--warning);
+}
+.callout[data-callout-type="danger"] [data-component-part="callout-icon"] svg {
+  color: var(--danger);
+}
+.callout[data-callout-type="success"] [data-component-part="callout-icon"] svg,
+.callout[data-callout-type="check"] [data-component-part="callout-icon"] svg {
+  color: var(--success);
 }
 .callout [data-component-part="callout-content"],
 .callout [data-component-part="callout-content"] *:not(a) {
-  color: var(--q-ink) !important;
+  color: var(--text) !important;
+}
+[data-component-part="step-number"] > div {
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  color: var(--text);
+  font-family: var(--mono);
+}
+#pagination a {
+  border-color: var(--rule);
+}
+#pagination a:hover {
+  border-color: var(--rule-strong);
 }
 
-/* ---------- Tables ---------- */
+/* ---------- Tables: mono header on inset, hairlines between rows ---------- */
 
 #content table {
-  border: 1px solid var(--q-rule-strong);
+  border: 1px solid var(--rule);
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 #content th, #content td {
-  border-bottom: 1px solid var(--q-rule) !important;
+  border-bottom: 1px solid var(--rule) !important;
   padding: 0.6rem 0.75rem !important;
   vertical-align: top;
 }
 #content th {
-  border-bottom-color: var(--q-rule-strong) !important;
-  background: var(--q-subtle);
-  color: var(--q-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  background: var(--inset);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.4px;
 }
 #content td {
   min-width: 8rem !important;
@@ -256,17 +476,46 @@ li > a[class~="bg-primary/10"] * {
   }
 }
 
-/* ---------- Tabs ---------- */
+/* ---------- Tabs: a joined row of square cells, the open one lime ---------- */
 
-[role="tablist"] {
-  border-bottom-color: var(--q-rule-strong) !important;
+[data-component-part="tabs-list"] {
+  gap: 0;
+  border: 0;
+  padding: 1px;
+}
+[data-component-part="tab-button"] {
+  min-height: 40px;
+  margin: 0 0 0 -1px;
+  padding: 0.375rem 1rem;
+  border: 1px solid var(--control-edge) !important;
+  color: var(--text) !important;
+  font-weight: 500;
+}
+[data-component-part="tab-button"]:first-child {
+  margin-left: 0;
+}
+[data-component-part="tab-button"]:hover {
+  position: relative;
+  z-index: 1;
+  border-color: var(--rule-strong) !important;
+}
+[data-component-part="tab-button"][data-active="true"] {
+  position: relative;
+  background: var(--action);
+  border-color: var(--action-edge) !important;
+  color: var(--on-action) !important;
+}
+@media (pointer: coarse) {
+  [data-component-part="tab-button"] {
+    min-height: 44px;
+  }
 }
 
 /* ---------- Introduction page ---------- */
 
 .quod-hero {
-  border-top: 1px solid var(--q-ink);
-  border-bottom: 1px solid var(--q-ink);
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
   margin: 0 0 2rem;
 }
 .quod-hero__grid {
@@ -275,7 +524,7 @@ li > a[class~="bg-primary/10"] * {
 }
 .quod-hero__cell {
   padding: 1.25rem 1rem;
-  border-left: 1px solid var(--q-rule-strong);
+  border-left: 1px solid var(--rule);
 }
 .quod-hero__cell:first-child {
   border-left: 0;
@@ -283,55 +532,60 @@ li > a[class~="bg-primary/10"] * {
 }
 .quod-hero__label {
   display: block;
-  font-family: var(--q-mono);
+  font-family: var(--mono);
   font-size: 0.75rem;
-  color: var(--q-muted);
+  color: var(--text-muted);
 }
 .quod-hero__name {
   display: block;
   margin: 0.35rem 0 0.4rem;
-  font-family: var(--q-serif);
-  font-weight: 450;
-  font-size: 1.375rem;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.5rem;
   line-height: 1.15;
-  letter-spacing: -0.025em;
-  color: var(--q-ink);
+  letter-spacing: -0.4px;
+  color: var(--text);
 }
 .quod-hero__text {
   display: block;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: var(--q-muted);
+  color: var(--text-muted);
 }
 .quod-hero__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 1rem 0;
-  border-top: 1px solid var(--q-rule-strong);
+  border-top: 1px solid var(--rule);
 }
 #content a.quod-btn {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  border: 1px solid var(--q-rule-strong);
-  color: var(--q-ink);
-  font-weight: 500;
-  font-size: 0.9375rem;
+  min-height: 40px;
+  padding: 0 1rem;
+  border: 1px solid var(--control-edge);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.875rem;
   text-decoration: none;
 }
 #content a.quod-btn:hover {
-  border-color: var(--q-ink);
+  border-color: var(--rule-strong);
 }
-#content a.quod-btn--lime {
-  background: var(--q-lime);
-  border-color: var(--q-lime-ink);
-  color: var(--q-lime-ink);
+#content a.quod-btn--lime,
+#content a.quod-btn--lime:hover {
+  background: var(--action);
+  border-color: var(--action-edge);
+  color: var(--on-action);
 }
 #content a.quod-btn--lime:hover {
-  background: var(--q-lime-ink);
-  color: var(--q-lime);
+  background: var(--action-hover);
+}
+@media (pointer: coarse) {
+  #content a.quod-btn {
+    min-height: 44px;
+  }
 }
 @media (max-width: 640px) {
   .quod-hero__grid {
@@ -339,15 +593,10 @@ li > a[class~="bg-primary/10"] * {
   }
   .quod-hero__cell {
     border-left: 0;
-    border-top: 1px solid var(--q-rule-strong);
+    border-top: 1px solid var(--rule);
     padding-left: 0;
   }
   .quod-hero__cell:first-child {
     border-top: 0;
   }
-}
-
-/* Code groups and tabs paint their own inner background. */
-.code-group .code-block-background, html.dark .code-block-background {
-  background-color: transparent !important;
 }
